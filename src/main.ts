@@ -31,13 +31,39 @@ import { CorrectionLogView, CORRECTION_VIEW_TYPE } from './views/correction-log'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyEventCallback = (...args: any[]) => void;
 
+/** 带超时的安全加载，iCloud 同步时不卡启动 */
+async function safeLoadData<T>(
+	loadFn: () => Promise<Record<string, unknown> | null>,
+	defaultValue: T,
+	timeoutMs = 8000,
+): Promise<T> {
+	try {
+		const result = await Promise.race([
+			loadFn(),
+			new Promise<null>((_, reject) =>
+				setTimeout(() => reject(new Error('LOAD_TIMEOUT')), timeoutMs),
+			),
+		]);
+		if (!result) return defaultValue;
+		return { ...(defaultValue as object), ...result } as T;
+	} catch {
+		console.warn('[镜像] 数据加载超时，使用默认数据启动');
+		return defaultValue;
+	}
+}
+
+
 export default class MirrorPlugin extends Plugin {
 	settings!: MirrorPluginSettings;
 	data!: PluginData;
 
 	async onload() {
-		await this.loadSettings();
-		this.data = await loadData(() => this.loadData());
+		// 先用默认数据初始化，不阻塞启动
+		this.settings = { ...DEFAULT_SETTINGS };
+		this.data = { ...DEFAULT_DATA };
+		// 异步加载持久化数据（带超时，不阻塞 UI）
+		this.loadSettingsAsync();
+		this.loadPluginDataAsync();
 
 		// ---- 注册视图 ----
 		this.registerView(DASHBOARD_VIEW_TYPE, (leaf) => new DashboardView(leaf, this.data));
@@ -175,9 +201,21 @@ export default class MirrorPlugin extends Plugin {
 		}
 	}
 
-	async loadSettings() {
-		const saved = (await this.loadData()) as Partial<MirrorPluginSettings> | null;
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+	private async loadSettingsAsync(): Promise<void> {
+		try {
+			const saved = await Promise.race([
+				this.loadData(),
+				new Promise<null>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 5000)),
+			]) as Partial<MirrorPluginSettings> | null;
+			this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+		} catch {
+			console.warn('[镜像] 设置加载超时，使用默认设置');
+		}
+	}
+
+	private async loadPluginDataAsync(): Promise<void> {
+		this.data = await safeLoadData(() => this.loadData(), DEFAULT_DATA);
+		this.refreshAllViews();
 	}
 
 	async savePluginSettings() {
