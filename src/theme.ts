@@ -1,5 +1,7 @@
 // ============================================================
 // 镜像 · 日记画像系统 — 主题感知颜色工具
+// 所有色值只定义在 styles.css 的 .mirror-scope 日/夜变量中，
+// JS 只读取当前主题变量，不内置任何色板。
 // ============================================================
 
 export interface ThemeColors {
@@ -10,88 +12,121 @@ export interface ThemeColors {
 	textPrimary: string;
 	textSecondary: string;
 	textMuted: string;
-	warmOrange: string;
-	roseRed: string;
-	skyBlue: string;
-	mintGreen: string;
-	amber: string;
-	purple: string;
+	/** 松绿：操作 / 正向 / 坚持 */
+	pine: string;
+	/** 杏陶：待核对 / 待执行 */
+	apricot: string;
+	/** 雾蓝：低落 / 内化 */
+	mist: string;
+	/** 莓红：紧张 / 转折 */
+	berry: string;
+	/** 强调色填充上的前景文字 */
+	onAccent: string;
 }
 
-const DARK: ThemeColors = {
-	bgPrimary: '#0f0f12',
-	bgCard: '#1a1a22',
-	bgTertiary: '#22222c',
-	border: '#2a2a35',
-	textPrimary: '#e8e8f0',
-	textSecondary: '#9a9ab0',
-	textMuted: '#6a6a80',
-	warmOrange: '#f5a623',
-	roseRed: '#e85d75',
-	skyBlue: '#5ac8fa',
-	mintGreen: '#34c759',
-	amber: '#ff9500',
-	purple: '#af52de',
+const CSS_VARS: Record<keyof ThemeColors, string> = {
+	bgPrimary: '--mirror-bg',
+	bgCard: '--mirror-paper',
+	bgTertiary: '--mirror-surface-muted',
+	border: '--mirror-divider',
+	textPrimary: '--mirror-text',
+	textSecondary: '--mirror-text-secondary',
+	textMuted: '--mirror-text-secondary',
+	pine: '--mirror-pine',
+	apricot: '--mirror-apricot',
+	mist: '--mirror-mist',
+	berry: '--mirror-berry',
+	onAccent: '--mirror-on-accent',
 };
 
-const LIGHT: ThemeColors = {
-	bgPrimary: '#fafafc',
-	bgCard: '#ffffff',
-	bgTertiary: '#f0f0f5',
-	border: '#e0e0e8',
-	textPrimary: '#1a1a2e',
-	textSecondary: '#6a6a80',
-	textMuted: '#9a9ab0',
-	warmOrange: '#e8960e',
-	roseRed: '#d44a60',
-	skyBlue: '#3aa8e0',
-	mintGreen: '#28a745',
-	amber: '#e68a00',
-	purple: '#8b3fc0',
-};
+let probeEl: HTMLElement | null = null;
+
+function resolveScopeElement(): HTMLElement | null {
+	if (typeof activeDocument === 'undefined' || !activeDocument?.body) return null;
+	const existing = activeDocument.querySelector('.mirror-scope') as HTMLElement | null;
+	if (existing && existing.style) return existing;
+	if (!probeEl || !probeEl.isConnected) {
+		probeEl = activeDocument.createElement('div');
+		probeEl.className = 'mirror-scope';
+		probeEl.setAttribute('aria-hidden', 'true');
+		probeEl.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;';
+		activeDocument.body.appendChild(probeEl);
+	}
+	return probeEl;
+}
 
 export function getTheme(): ThemeColors {
-	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-	if (typeof activeDocument !== 'undefined' && activeDocument?.body?.classList?.contains('theme-dark')) {
-		return DARK;
+	const el = resolveScopeElement();
+	const view = el?.ownerDocument?.defaultView;
+	const computed = el && view ? view.getComputedStyle(el) : null;
+	const theme = {} as ThemeColors;
+	for (const key of Object.keys(CSS_VARS) as Array<keyof ThemeColors>) {
+		const varName = CSS_VARS[key];
+		const value = computed?.getPropertyValue(varName).trim() ?? '';
+		// 样式表尚未加载时退回 CSS 变量表达式，仍然不引入 JS 硬编码色值
+		theme[key] = value || `var(${varName})`;
 	}
-	return LIGHT;
+	return theme;
 }
 
-/** 情绪色 */
+/** 情绪色：松绿=正向，雾蓝=低落，莓红=紧张，杏陶=待核对/惊讶 */
 export function emotionColor(emotion: string, theme: ThemeColors): string {
-	const darkMap: Record<string, string> = {
-		joy: '#34c759', sadness: '#5ac8fa', anger: '#e85d75', fear: '#ff9500',
-		surprise: '#af52de', disgust: '#ff9500', calm: '#5ac8fa', anxiety: '#ff9500',
-		hope: '#34c759', disappointment: '#e85d75', complex: '#e85d75',
-	};
-	const lightMap: Record<string, string> = {
-		joy: '#28a745', sadness: '#3aa8e0', anger: '#d44a60', fear: '#e68a00',
-		surprise: '#8b3fc0', disgust: '#e68a00', calm: '#3aa8e0', anxiety: '#e68a00',
-		hope: '#28a745', disappointment: '#d44a60', complex: '#d44a60',
-	};
-	if (theme === DARK) return darkMap[emotion] || theme.textMuted;
-	return lightMap[emotion] || theme.textMuted;
-}
-
-/** 关系色 */
-export function relationColor(emotion: string, theme: ThemeColors): string {
-	switch(emotion) {
-		case 'joy': case 'hope': return theme.mintGreen;
-		case 'sadness': case 'disappointment': return theme.skyBlue;
-		case 'anger': case 'disgust': return theme.amber;
-		case 'fear': case 'anxiety': return theme.roseRed;
-		case 'complex': return theme.roseRed;
-		default: return theme.skyBlue;
+	switch (emotion) {
+		case 'joy':
+		case 'hope':
+			return theme.pine;
+		case 'sadness':
+		case 'disappointment':
+		case 'calm':
+		case 'exhaustion':
+			return theme.mist;
+		case 'anger':
+		case 'fear':
+		case 'anxiety':
+		case 'complex':
+		case 'disgust':
+			return theme.berry;
+		case 'surprise':
+			return theme.apricot;
+		default:
+			return theme.textMuted;
 	}
 }
 
-/** 规训色 */
+/** 关系色：与情绪色同一套语义 */
+export function relationColor(emotion: string, theme: ThemeColors): string {
+	switch (emotion) {
+		case 'joy':
+		case 'hope':
+			return theme.pine;
+		case 'sadness':
+		case 'disappointment':
+		case 'calm':
+		case 'exhaustion':
+			return theme.mist;
+		case 'anger':
+		case 'fear':
+		case 'anxiety':
+		case 'complex':
+		case 'disgust':
+			return theme.berry;
+		case 'surprise':
+			return theme.apricot;
+		default:
+			return theme.mist;
+	}
+}
+
+/** 规训色：坚持=松绿，反复未执行=杏陶，已内化=雾蓝 */
 export function disciplineColor(status: string, theme: ThemeColors): string {
-	switch(status) {
-		case 'persisting': return theme.mintGreen;
-		case 'repeated_unexecuted': return theme.amber;
-		case 'internalized': return theme.skyBlue;
-		default: return theme.textMuted;
+	switch (status) {
+		case 'persisting':
+			return theme.pine;
+		case 'repeated_unexecuted':
+			return theme.apricot;
+		case 'internalized':
+			return theme.mist;
+		default:
+			return theme.textMuted;
 	}
 }

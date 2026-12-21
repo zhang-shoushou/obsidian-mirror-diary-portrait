@@ -1,35 +1,57 @@
 /* ============================================================
-   镜像 · 日记画像系统 — 深夜书桌暗色主题
+   镜像 · 日记画像系统 — 松墨 / 杏陶 双主题
+   变量只定义在插件根节点 .mirror-scope 上，不污染 Obsidian 全局。
    ============================================================ */
 
-/* ---- CSS 变量 ---- */
-:root {
-	--mirror-bg-primary: #0f0f12;
-	--mirror-bg-card: #1a1a22;
-	--mirror-bg-tertiary: #22222c;
-	--mirror-border: #2a2a35;
-	--mirror-text-primary: #e8e8f0;
-	--mirror-text-secondary: #9a9ab0;
-	--mirror-text-muted: #6a6a80;
-	--mirror-warm-orange: #f5a623;
-	--mirror-rose-red: #e85d75;
-	--mirror-sky-blue: #5ac8fa;
-	--mirror-mint-green: #34c759;
-	--mirror-amber: #ff9500;
-	--mirror-purple: #af52de;
-	--mirror-radius-sm: 6px;
-	--mirror-radius-md: 10px;
-	--mirror-radius-lg: 12px;
+.mirror-scope {
+	/* 日间：底色 纸面 正文 次要文字 松绿操作 杏陶待核对 雾蓝低落 莓红紧张 分隔线 */
+	--mirror-bg: #F4F1E9;
+	--mirror-paper: #FFFEF9;
+	--mirror-text: #222F2C;
+	--mirror-text-secondary: #52625C;
+	--mirror-pine: #206354;
+	--mirror-apricot: #994724;
+	--mirror-mist: #475E8C;
+	--mirror-berry: #893F5A;
+	--mirror-divider: #D5D9CF;
+
+	/* 派生中性色与交互色，均由上面的语义色推导 */
+	--mirror-surface-muted: #ECEAE1;
+	--mirror-on-accent: #FFFEF9;
+	--mirror-focus-ring: rgba(32, 99, 84, 0.22);
+	--mirror-overlay: rgba(34, 47, 44, 0.45);
+	--mirror-shadow: rgba(34, 47, 44, 0.16);
+	--mirror-apricot-soft: rgba(153, 71, 36, 0.12);
+
+	color: var(--mirror-text);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+	line-height: 1.6;
 }
 
-/* ---- 全局重置 ---- */
-.mirror-dashboard,
-.mirror-graph-canvas,
-.mirror-graph-panel,
-.mirror-chat-messages,
-.mirror-chat-input {
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-	line-height: 1.6;
+.theme-dark .mirror-scope {
+	/* 夜间 */
+	--mirror-bg: #172421;
+	--mirror-paper: #21332F;
+	--mirror-text: #F3F1E7;
+	--mirror-text-secondary: #B5C8C0;
+	--mirror-pine: #91D8BB;
+	--mirror-apricot: #FFB688;
+	--mirror-mist: #ABC5FF;
+	--mirror-berry: #FFABC3;
+	--mirror-divider: #40534C;
+
+	--mirror-surface-muted: #1C2C29;
+	--mirror-on-accent: #172421;
+	--mirror-focus-ring: rgba(145, 216, 187, 0.35);
+	--mirror-overlay: rgba(0, 0, 0, 0.62);
+	--mirror-shadow: rgba(0, 0, 0, 0.45);
+	--mirror-apricot-soft: rgba(255, 182, 136, 0.14);
+}
+
+.mirror-scope button,
+.mirror-scope input,
+.mirror-scope textarea {
+	font-family: inherit;
 }
 
 /* ---- 动画 ---- */
@@ -39,8 +61,8 @@
 }
 
 @keyframes mirror-pulse-card {
-	0%, 100% { box-shadow: 0 0 0 0 rgba(255, 149, 0, 0.2); }
-	50% { box-shadow: 0 0 8px 2px rgba(255, 149, 0, 0.15); }
+	0%, 100% { box-shadow: 0 0 0 0 transparent; }
+	50% { box-shadow: 0 0 8px 2px var(--mirror-apricot-soft); }
 }
 
 /* ---- 卡片 ---- */
@@ -48,33 +70,95 @@
 	transition: border-color 0.2s ease;
 }
 .mirror-card:hover {
-	border-color: var(--mirror-warm-orange);
+	border-color: var(--mirror-pine);
 }
 
-/* ---- 仪表盘网格 ---- */
-.mirror-dashboard-grid {
+/* ---- 首页：单条回顾 + 更多 ---- */
+.mirror-dashboard-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 16px;
+	flex-wrap: wrap;
+}
+.mirror-hero {
+	background: var(--mirror-paper);
+	border: 1px solid var(--mirror-divider);
+	border-left: 3px solid var(--mirror-pine);
+	border-radius: 12px;
+	padding: 20px;
+	min-width: 0;
+}
+.mirror-hero.is-pending {
+	border-left-color: var(--mirror-apricot);
+}
+.mirror-hero-actions {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 14px;
+}
+.mirror-excerpt {
+	margin: 10px 0 0;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--mirror-bg);
+	border: 1px solid var(--mirror-divider);
+	color: var(--mirror-text-secondary);
+	font-size: 13px;
+	line-height: 1.65;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+.mirror-empty {
+	text-align: center;
+	padding: 28px 12px;
+	color: var(--mirror-text-secondary);
+}
+.mirror-section-title {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--mirror-text-secondary);
+	margin-bottom: 8px;
+	letter-spacing: 0.04em;
+}
+.mirror-link-row {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.mirror-dashboard-grid,
+.mirror-more-grid {
 	scrollbar-width: thin;
-	scrollbar-color: var(--mirror-bg-tertiary) transparent;
+	scrollbar-color: var(--mirror-divider) transparent;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 16px;
+	align-content: start;
 }
 
 /* ---- 滚动条 ---- */
 .mirror-dashboard::-webkit-scrollbar,
-.mirror-chat-messages::-webkit-scrollbar {
+.mirror-chat-messages::-webkit-scrollbar,
+.mirror-discipline-board::-webkit-scrollbar {
 	width: 6px;
 }
 .mirror-dashboard::-webkit-scrollbar-track,
-.mirror-chat-messages::-webkit-scrollbar-track {
+.mirror-chat-messages::-webkit-scrollbar-track,
+.mirror-discipline-board::-webkit-scrollbar-track {
 	background: transparent;
 }
 .mirror-dashboard::-webkit-scrollbar-thumb,
-.mirror-chat-messages::-webkit-scrollbar-thumb {
-	background: var(--mirror-bg-tertiary);
+.mirror-chat-messages::-webkit-scrollbar-thumb,
+.mirror-discipline-board::-webkit-scrollbar-thumb {
+	background: var(--mirror-divider);
 	border-radius: 3px;
 }
 
-/* ---- 按钮悬停效果 ---- */
-button:hover {
-	filter: brightness(1.1);
+/* ---- 按钮悬停（仅插件范围）---- */
+.mirror-scope button:hover:not(:disabled) {
+	filter: brightness(1.04);
 	transition: filter 0.2s ease;
 }
 
@@ -82,23 +166,290 @@ button:hover {
 .mirror-graph-node {
 	user-select: none;
 	z-index: 2;
+	touch-action: manipulation;
+}
+/* 手机端可见圆圈缩小后，仍保留至少 44px 的透明触摸命中区域 */
+.mirror-graph-node::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: max(100%, 44px);
+	height: max(100%, 44px);
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
 }
 .mirror-graph-self {
 	z-index: 10;
 }
 
-/* ---- 输入框聚焦 ---- */
-input:focus {
-	border-color: var(--mirror-warm-orange) !important;
-	box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.15);
-	transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-textarea:focus {
-	border-color: var(--mirror-warm-orange) !important;
-	box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.15);
+/* ---- 输入框聚焦（仅插件范围）---- */
+.mirror-scope input:focus,
+.mirror-scope textarea:focus {
+	border-color: var(--mirror-pine) !important;
+	box-shadow: 0 0 0 2px var(--mirror-focus-ring);
 	outline: none;
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mirror-scope button:focus-visible {
+	outline: 2px solid var(--mirror-pine);
+	outline-offset: 2px;
+}
+
+/* ---- 关系图：人物待确认入口与轻量面板 ---- */
+.mirror-pending-entry {
+	position: absolute;
+	top: 14px;
+	left: 14px;
+	z-index: 160;
+	background: var(--mirror-apricot);
+	color: var(--mirror-on-accent);
+	border: none;
+	border-radius: 8px;
+	padding: 6px 12px;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.mirror-pending-host {
+	position: absolute;
+	inset: 0;
+	z-index: 155;
+	pointer-events: none;
+}
+.mirror-pending-host.is-open {
+	/* 面板打开期间接管画布点击，避免点穿到节点；关闭后恢复画布交互 */
+	pointer-events: auto;
+}
+.mirror-pending-panel {
+	position: absolute;
+	top: 52px;
+	left: 14px;
+	width: min(390px, calc(100% - 28px));
+	max-height: calc(100% - 76px);
+	overflow-y: auto;
+	overflow-x: hidden;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	pointer-events: auto;
+	background: var(--mirror-paper);
+	border: 1px solid var(--mirror-divider);
+	border-radius: 12px;
+	padding: 14px;
+	box-shadow: 0 8px 30px var(--mirror-shadow);
+	color: var(--mirror-text);
+	box-sizing: border-box;
+}
+.mirror-pending-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.mirror-pending-title-main {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--mirror-text);
+}
+.mirror-pending-close {
+	background: transparent;
+	border: none;
+	color: var(--mirror-text-secondary);
+	font-size: 12px;
+	cursor: pointer;
+	padding: 4px 6px;
+	border-radius: 6px;
+}
+.mirror-pending-subtitle {
+	margin-top: 4px;
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--mirror-text-secondary);
+}
+.mirror-pending-empty {
+	padding: 16px 0 4px;
+	font-size: 12px;
+	color: var(--mirror-text-secondary);
+}
+.mirror-pending-case {
+	margin-top: 10px;
+	padding: 10px 12px;
+	background: var(--mirror-bg);
+	border: 1px solid var(--mirror-divider);
+	border-radius: 10px;
+}
+.mirror-pending-case.is-uncertain {
+	border-left: 3px solid var(--mirror-apricot);
+}
+.mirror-pending-meta {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	margin-bottom: 6px;
+}
+.mirror-pending-date {
+	font-size: 11px;
+	color: var(--mirror-text-secondary);
+}
+.mirror-pending-tag {
+	font-size: 10px;
+	font-weight: 600;
+	padding: 2px 7px;
+	border-radius: 8px;
+	background: var(--mirror-surface-muted);
+	color: var(--mirror-text-secondary);
+}
+.mirror-pending-tag.is-match {
+	background: var(--mirror-pine);
+	color: var(--mirror-on-accent);
+}
+.mirror-pending-tag.is-new {
+	background: var(--mirror-mist);
+	color: var(--mirror-on-accent);
+}
+.mirror-pending-tag.is-uncertain,
+.mirror-pending-tag.is-deferred {
+	background: var(--mirror-apricot);
+	color: var(--mirror-on-accent);
+}
+.mirror-pending-tag.is-ambiguous {
+	background: var(--mirror-berry);
+	color: var(--mirror-on-accent);
+}
+.mirror-pending-title {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--mirror-text);
+	word-break: break-word;
+}
+.mirror-pending-interaction,
+.mirror-pending-refs,
+.mirror-pending-reason,
+.mirror-pending-hint {
+	margin-top: 4px;
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--mirror-text-secondary);
+	word-break: break-word;
+}
+.mirror-pending-quote {
+	display: flex;
+	gap: 6px;
+	align-items: flex-start;
+	margin-top: 8px;
+	padding: 8px 10px;
+	background: var(--mirror-paper);
+	border: 1px solid var(--mirror-divider);
+	border-radius: 8px;
+}
+.mirror-pending-quote-label {
+	flex-shrink: 0;
+	font-size: 10px;
+	font-weight: 600;
+	color: var(--mirror-apricot);
+	padding-top: 1px;
+}
+.mirror-pending-quote-text {
+	font-size: 12px;
+	line-height: 1.55;
+	color: var(--mirror-text);
+	word-break: break-word;
+	white-space: pre-wrap;
+}
+.mirror-pending-candidates {
+	margin-top: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.mirror-pending-candidate {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+	padding: 6px 8px;
+	background: var(--mirror-paper);
+	border: 1px solid var(--mirror-divider);
+	border-radius: 8px;
+}
+.mirror-pending-candidate.is-conflict {
+	border-color: var(--mirror-berry);
+}
+.mirror-pending-candidate-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.mirror-pending-candidate-name {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--mirror-text);
+	word-break: break-word;
+}
+.mirror-pending-candidate-reason {
+	font-size: 10px;
+	color: var(--mirror-text-secondary);
+}
+.mirror-pending-candidate-conflict {
+	font-size: 10px;
+	color: var(--mirror-berry);
+}
+.mirror-pending-actions {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 10px;
+}
+.mirror-btn-primary,
+.mirror-btn-secondary {
+	font-size: 12px;
+	font-weight: 600;
+	padding: 5px 10px;
+	border-radius: 8px;
+	cursor: pointer;
+	min-height: 30px;
+}
+.mirror-btn-primary {
+	background: var(--mirror-pine);
+	color: var(--mirror-on-accent);
+	border: none;
+}
+.mirror-btn-secondary {
+	background: transparent;
+	color: var(--mirror-text-secondary);
+	border: 1px solid var(--mirror-divider);
+}
+.mirror-btn-primary:disabled,
+.mirror-btn-secondary:disabled {
+	background: var(--mirror-surface-muted);
+	color: var(--mirror-text-secondary);
+	border-color: var(--mirror-divider);
+	cursor: not-allowed;
+}
+.mirror-pending-other {
+	display: none;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 8px;
+}
+.mirror-pending-other.is-open {
+	display: flex;
+}
+.mirror-pending-select {
+	flex: 1 1 150px;
+	min-width: 0;
+	background: var(--mirror-paper);
+	color: var(--mirror-text);
+	border: 1px solid var(--mirror-divider);
+	border-radius: 6px;
+	padding: 5px 8px;
+	font-size: 12px;
+}
+.mirror-identity-history {
+	word-break: break-word;
 }
 
 /* ---- 进度条 ---- */
@@ -112,9 +463,25 @@ textarea:focus {
 }
 
 /* ---- 响应式：窄屏堆叠 ---- */
+/* 列数已由 auto-fit 自适应（按实际容器宽度，不是窗口宽度），
+   这里的规则只在窗口很窄时兜底，避免 minmax 下限把布局撑破 */
 @media (max-width: 800px) {
-	.mirror-dashboard-grid {
+	.mirror-dashboard-grid,
+	.mirror-more-grid {
 		grid-template-columns: 1fr !important;
 		grid-template-rows: auto !important;
+	}
+}
+
+@media (max-width: 600px) {
+	.mirror-dashboard {
+		padding: 14px !important;
+	}
+	.mirror-hero {
+		padding: 16px !important;
+	}
+	.mirror-hero-actions button {
+		flex: 1 1 auto;
+		min-height: 36px;
 	}
 }

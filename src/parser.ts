@@ -9,35 +9,27 @@ import type {
 	EmotionCategory,
 	SelfDisciplineMention,
 } from './types';
+import { extractInteractionNames } from './people';
 
 // ---- 情绪词库 ----
 
 const EMOTION_DICT: Record<EmotionCategory, string[]> = {
-	joy: ['开心', '快乐', '高兴', '兴奋', '欢欣', '喜悦', '愉快', '幸福', '舒心', '畅快', '美好', '满足', '充实', '享受', '期待', '向往', '憧憬', '充满希望'],
-	sadness: ['难过', '伤心', '悲伤', '哭泣', '泪', '忧伤', '低落', '沮丧', '消沉', '黯淡', '沉重', '压抑', '心疼', '遗憾', '惋惜', '怀念', '思念', '孤独', '寂寞', '空虚'],
-	anger: ['愤怒', '生气', '恼火', '烦躁', '不耐烦', '暴躁', '发火', '怨恨', '不满', '想骂人', '憋屈', '窝火', '气愤', '受不了', '忍无可忍'],
-	fear: ['害怕', '恐惧', '担心', '担忧', '焦虑', '紧张', '不安', '忐忑', '恐慌', '畏惧', '退缩', '逃避', '失眠', '噩梦', '心惊'],
-	surprise: ['惊讶', '意外', '震惊', '没想到', '居然', '不敢相信', '突然', '奇迹', '出乎意料'],
+	joy: ['开心', '快乐', '高兴', '兴奋', '欢欣', '喜悦', '愉快', '幸福', '舒心', '畅快', '美好', '满足', '充实', '享受', '期待', '向往', '憧憬', '充满希望', '爽', '爽死', '美滋滋', '挺爽', '开心死', '好笑', '有趣', '不错', '挺好', '好耶', '轻松'],
+	sadness: ['难过', '伤心', '悲伤', '哭泣', '泪', '忧伤', '低落', '沮丧', '消沉', '黯淡', '沉重', '压抑', '心疼', '遗憾', '惋惜', '怀念', '思念', '孤独', '寂寞', '空虚', '想哭', '难受', '心酸', '委屈', '失落', 'emo'],
+	anger: ['愤怒', '生气', '恼火', '烦躁', '不耐烦', '暴躁', '发火', '怨恨', '不满', '想骂人', '憋屈', '窝火', '气愤', '受不了', '忍无可忍', '烦', '烦死', '讨厌', '无语', '气死', '火大', '来气'],
+	fear: ['害怕', '恐惧', '担心', '担忧', '焦虑', '紧张', '不安', '忐忑', '恐慌', '畏惧', '退缩', '逃避', '失眠', '噩梦', '心惊', '怕', '慌', '发怵'],
+	surprise: ['惊讶', '意外', '震惊', '没想到', '居然', '不敢相信', '突然', '奇迹', '出乎意料', '竟然', '吓一跳'],
 	disgust: ['厌恶', '反感', '讨厌', '恶心', '嫌弃', '不屑', '鄙夷', '看不惯'],
-	calm: ['平静', '安宁', '宁静', '安静', '坦然', '从容', '淡定', '放松', '平和', '安稳', '踏实', '聆听', '感受', '观察', '觉察'],
-	anxiety: ['焦虑', '紧张', '不安', '忧虑', '烦躁', '急躁', '坐立不安', '心慌', '着急', '慌乱'],
-	hope: ['希望', '期待', '憧憬', '梦想', '相信', '向前看', '会好的', '加油', '努力', '成长', '改变', '尝试', '学习', '进步'],
-	disappointment: ['失望', '失落', '灰心', '泄气', '绝望', '放弃', '算了', '无望', '不如意', '不顺'],
-	complex: ['矛盾', '纠结', '说不清', '复杂', '又爱又恨', '百感交集', '五味杂陈', '哭笑不得'],
+	calm: ['平静', '安宁', '宁静', '坦然', '从容', '淡定', '放松', '平和', '安稳', '踏实', '松弛', '自在', '舒坦'],
+	anxiety: ['焦虑', '紧张', '不安', '忧虑', '烦躁', '急躁', '坐立不安', '心慌', '着急', '慌乱', '发愁', '愁'],
+	hope: ['希望', '期待', '憧憬', '梦想', '相信', '向前看', '会好的', '加油', '努力', '成长', '改变', '尝试', '学习', '进步', '值得', '有盼头'],
+	disappointment: ['失望', '失落', '灰心', '泄气', '绝望', '放弃', '算了', '无望', '不如意', '不顺', '没意思', '无奈', '白费'],
+	complex: ['矛盾', '纠结', '说不清', '复杂', '又爱又恨', '百感交集', '五味杂陈', '哭笑不得', '又想又不想'],
+	// 口语里高频出现、但既不属喜怒也不属平静的疲惫感
+	exhaustion: ['累', '疲惫', '心累', '好累', '太累', '乏', '没力气', '撑不住', '熬', '加班', '困'],
+	// 中性：没有检出任何情绪词时的兜底，与「平静」区分开
+	neutral: [],
 };
-
-// ---- 中文人名：两字或三字，以常见姓氏开头 ----
-const SURNAMES = '李王张刘陈杨赵黄周吴徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武乔贺赖龚文';
-
-// ---- 需过滤的非人名模式 ----
-const NON_NAME_PATTERNS = [
-	/^(这个|那个|什么|怎么|为什么|一个|可以|应该|已经|因为|所以|但是|虽然|如果|忽然|然后|或者|而且|不过|每天|今天|昨天|明天|现在|当时|以前|以后|开始|继续|可能|一定|觉得|以为|没有|不是|还是|就是|只是|一起|一下|一点|很多|特别|非常|比较)/,
-	/^(自己|别人|他们|我们|大家|有人|没人|任何|一些|部分|全部|其他)/,
-	/^(工作|时间|东西|事情|问题|关系|感觉|时候|地方|公司|项目|技术|数据|代码|功能|系统|配置|环境|开发|测试|上线|部署)/,
-];
-
-// ---- 称呼模式：XX哥/XX姐/XX总/XX老师/XX叔/XX姨 ----
-const ADDRESS_PATTERN = /([^\s，。！？\n]{1,3})(哥|姐|总|老师|叔|姨|爷|奶|弟|妹|兄|同学|同事|朋友|前辈|领导|经理)/g;
 
 // ---- 自我规训指令模式 ----
 const DISCIPLINE_PATTERNS = [
@@ -61,6 +53,15 @@ const DISCIPLINE_PATTERNS = [
 
 // ---- 解析函数 ----
 
+/** 轻量文本指纹（djb2），用于判断日记是否变更，无需引入额外依赖 */
+export function hashContent(text: string): string {
+	let hash = 5381;
+	for (let i = 0; i < text.length; i++) {
+		hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+	}
+	return (hash >>> 0).toString(36) + '-' + text.length.toString(36);
+}
+
 export function parseDiaryEntry(file: TFile, content: string): DiaryEntry {
 	const frontmatter = extractFrontmatter(content);
 	const bodyOnly = stripFrontmatter(content);
@@ -68,7 +69,7 @@ export function parseDiaryEntry(file: TFile, content: string): DiaryEntry {
 	const date = extractDate(file, frontmatter);
 	const tags = extractTags(frontmatter, bodyOnly);
 	const emotionWords = detectEmotions(bodyOnly);
-	const mentionedNames = detectNamesImproved(bodyOnly);
+	const mentionedNames = extractInteractionNames(bodyOnly);
 	const selfDisciplineInstructions = detectSelfDiscipline(bodyOnly, date);
 
 	return {
@@ -82,6 +83,7 @@ export function parseDiaryEntry(file: TFile, content: string): DiaryEntry {
 		emotionWords,
 		mentionedNames,
 		selfDisciplineInstructions,
+		contentHash: hashContent(bodyOnly),
 	};
 }
 
@@ -108,7 +110,7 @@ function extractFrontmatter(content: string): Record<string, unknown> {
 	return fm;
 }
 
-function stripFrontmatter(content: string): string {
+export function stripFrontmatter(content: string): string {
 	return content.replace(/^---\n[\s\S]*?\n---\n?/, '');
 }
 
@@ -162,81 +164,6 @@ function detectEmotions(text: string): EmotionWord[] {
 	}
 
 	return results.sort((a, b) => b.confidence - a.confidence);
-}
-
-// ---- 改进版人名识别 ----
-function detectNamesImproved(text: string): string[] {
-	const names = new Set<string>();
-
-	// 方式1：称呼模式（XX哥/XX姐等）
-	const addressMatches = text.matchAll(ADDRESS_PATTERN);
-	for (const m of addressMatches) {
-		const fullMatch = m[0]; // e.g. "代哥"
-		if (fullMatch.length >= 2 && fullMatch.length <= 5) {
-			names.add(fullMatch);
-		}
-	}
-
-	// 方式2：常见姓氏 + 1-2字的双字/三字人名
-	// 匹配形如"王莽""董贤""孔光"这样的两字/三字中国式人名
-	const namePattern = new RegExp(`[${SURNAMES}][\\u4e00-\\u9fff]{1,2}`, 'g');
-	const surnameMatches = text.match(namePattern);
-	if (surnameMatches) {
-		for (const m of surnameMatches) {
-			// 过滤
-			if (m.length < 2) continue;
-			if (isNonName(m)) continue;
-			names.add(m);
-		}
-	}
-
-	// 方式3：在邻近上下文中找姓名（如"跟XXX聊""和XXX说""XXX告诉我"）
-	const contextPatterns = [
-		/[和跟与同找约见了][^\s，。！？\n]{1,4}(?:聊|说|谈|见|吃|玩|去|看|帮忙|打电话|发消息|视频)/g,
-	];
-	for (const pattern of contextPatterns) {
-		const contextMatches = text.matchAll(pattern);
-		for (const m of contextMatches) {
-			const full = m[0];
-			if (full.length >= 3 && full.length <= 6) {
-				const possibleName = full.slice(1, -1);
-				// 检查是否像人名
-				if (possibleName.length >= 2 && possibleName.length <= 3) {
-					if (!isNonName(possibleName)) {
-						names.add(possibleName);
-					}
-				}
-			}
-		}
-	}
-
-	// 限制数量
-	return [...names].slice(0, 40);
-}
-
-function isNonName(text: string): boolean {
-	for (const pattern of NON_NAME_PATTERNS) {
-		if (pattern.test(text)) return true;
-	}
-
-	// 排除纯数字/纯英文/纯标点
-	if (/^[\d\w_\s.@#$%&*()+\-=[\]{};:'"\\|,.<>/?]+$/.test(text)) return true;
-
-	// 排除常见非人名词汇
-	const commonWords = [
-		'可以', '应该', '需要', '可能', '不过', '因为', '所以', '但是', '虽然',
-		'如果', '然后', '之后', '之前', '之后', '现在', '以前', '以后',
-		'开始', '结束', '继续', '进行', '完成', '结果', '过程', '情况',
-		'问题', '方法', '方式', '方向', '方面', '部分', '全部', '其他',
-		'时间', '时候', '地方', '东西', '事情', '感觉', '觉得',
-		'工作', '公司', '项目', '技术', '数据', '代码', '功能', '系统',
-		'了解', '知道', '明白', '理解', '认识', '发现', '看到', '听到',
-		'今天', '明天', '昨天', '每天', '早上', '晚上', '下午', '上午',
-		'一个', '这个', '那个', '什么', '怎么', '为什么',
-	];
-	if (commonWords.includes(text)) return true;
-
-	return false;
 }
 
 // ---- 改进版自我规训检测 ----

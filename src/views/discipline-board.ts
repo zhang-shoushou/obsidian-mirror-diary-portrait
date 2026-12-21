@@ -4,12 +4,14 @@ import { ItemView, WorkspaceLeaf } from 'obsidian';
 import type { PluginData, SelfDisciplineItem, DisciplineStatus } from '../types';
 import { DISCIPLINE_LABELS } from '../types';
 import { getTheme, disciplineColor } from '../theme';
+import { ViewRenderGate } from '../visibility';
 
 export const DISCIPLINE_VIEW_TYPE = 'mirror-discipline-board';
 const COLUMNS: DisciplineStatus[] = ['persisting', 'repeated_unexecuted', 'internalized'];
 
 export class DisciplineBoardView extends ItemView {
 	data: PluginData;
+	private gate = new ViewRenderGate(() => this.containerEl, () => this.render());
 
 	constructor(leaf: WorkspaceLeaf, data: PluginData) {
 		super(leaf);
@@ -22,16 +24,20 @@ export class DisciplineBoardView extends ItemView {
 
 	updateData(data: PluginData): void {
 		this.data = data;
-		this.render();
+		this.gate.requestRender();
 	}
 
-	async onOpen(): Promise<void> { this.render(); }
+	async onOpen(): Promise<void> { this.gate.requestRender(); }
+
+	async onClose(): Promise<void> { this.gate.destroy(); }
 
 	private render(): void {
 		const container = this.containerEl.children[1] as HTMLElement;
 		if (!container) return;
-		const t = getTheme();
 		container.empty();
+		container.addClass('mirror-scope');
+		container.addClass('mirror-discipline-board');
+		const t = getTheme();
 		container.style.cssText = `padding:20px;display:flex;gap:20px;height:100%;background:${t.bgPrimary};color:${t.textPrimary};overflow-x:auto;`;
 
 		for (const status of COLUMNS) {

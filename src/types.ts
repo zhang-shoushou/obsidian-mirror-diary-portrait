@@ -14,6 +14,10 @@ export interface DiaryEntry {
 	emotionWords: EmotionWord[];
 	mentionedNames: string[];
 	selfDisciplineInstructions: SelfDisciplineMention[];
+	/** 正文指纹，用于判断这篇日记是否变更（增量分析依据） */
+	contentHash?: string;
+	/** 这篇日记最后一次被送去分析的时间 */
+	analyzedAt?: string;
 }
 
 /** 情绪词检测结果 */
@@ -34,7 +38,9 @@ export type EmotionCategory =
 	| 'anxiety'
 	| 'hope'
 	| 'disappointment'
-	| 'complex';
+	| 'complex'
+	| 'exhaustion'
+	| 'neutral';
 
 /** 自我规训指令的提及 */
 export interface SelfDisciplineMention {
@@ -89,6 +95,10 @@ export interface TimelineEntry {
 	systemNote: string;
 	type: 'normal' | 'milestone' | 'turning_point';
 	evidence: string;
+	/** 这一天为什么是这个状态：谁做了什么、发生了什么事。写事实，不写感受 */
+	reason?: string;
+	/** 与前一天相比情绪是否发生了变化（渲染时算，不入库） */
+	changedFrom?: EmotionCategory;
 }
 
 export interface Milestone {
@@ -147,6 +157,17 @@ export interface InsightQuestion {
 	relatedDimension: 'relationship' | 'emotion' | 'discipline' | 'pattern';
 	createdAt: string;
 	acknowledged: boolean;
+	/** 最近一次被分析命中的时间；用于判断洞察是否仍然成立 */
+	lastSeenAt?: string;
+	/** 被分析命中的次数 */
+	timesSeen?: number;
+	/** 连续未命中的次数；达到阈值才归档，避免 AI 措辞波动导致洞察频繁消失 */
+	missCount?: number;
+	/** active=当前成立；resolved=最近一次分析已不再出现（保留为历史，不删除） */
+	status?: 'active' | 'resolved';
+	resolvedAt?: string;
+	/** 用户自己补的说明，跨刷新保留 */
+	userNote?: string;
 }
 
 // ---- 纠正记录 ----
@@ -170,10 +191,133 @@ export interface PortraitSnapshot {
 	insightQuestions: InsightQuestion[];
 }
 
+// ---- 人物身份与跨篇消歧（本地档案） ----
+
+export type IdentityResolution = 'match' | 'new' | 'uncertain' | 'ambiguous';
+
+export type IdentityCaseStatus = 'pending' | 'confirmed' | 'uncertain';
+
+export type IdentityMentionKind = 'name' | 'alias' | 'role' | 'pronoun';
+
+export interface IdentityClues {
+	/** 与作者的关系，如“高中同学”“同事” */
+	relation?: string;
+	/** 可核对的共同学校/单位/城市等背景 */
+	affiliation?: string;
+	/** 稳定、可核对的辨识线索 */
+	traits?: string[];
+	/** 仅用于发现线索冲突，绝不单独决定是否同一个人 */
+	gender?: 'male' | 'female';
+}
+
+export interface ExtractedReference {
+	pronoun: string;
+	resolvesTo: string[];
+	evidence: string;
+}
+
+export interface ExtractedPersonMention {
+	surface: string;
+	kind: Exclude<IdentityMentionKind, 'pronoun'>;
+	/** 日记原文中的逐字证据 */
+	evidence: string;
+	interaction: string;
+	clues: IdentityClues;
+	references: ExtractedReference[];
+}
+
+export interface EntryPersonExtraction {
+	entryPath: string;
+	entryHash: string;
+	date: string;
+	updatedAt: string;
+	mentions: ExtractedPersonMention[];
+	references: ExtractedReference[];
+}
+
+export interface ConfirmedAlias {
+	name: string;
+	confirmedAt: string;
+	sourceDate?: string;
+}
+
+export interface IdentityEvent {
+	id: string;
+	personId: string;
+	entryPath: string;
+	entryHash: string;
+	date: string;
+	summary: string;
+	evidence: string;
+	clues: IdentityClues;
+	source: 'ai' | 'local' | 'user';
+	basis: 'confirmed_alias' | 'user_confirm' | 'user_other' | 'user_new';
+	createdAt: string;
+}
+
+export interface LocalPerson {
+	id: string;
+	name: string;
+	origin: 'legacy' | 'user';
+	/** 只保存人类确认过的姓名/称呼；代词永远不会写入 */
+	aliases: ConfirmedAlias[];
+	/** 带来源日期与原文证据的事件历史 */
+	events: IdentityEvent[];
+	/** 对应旧关系表里的 profile key（同名多人物时不复用同一个 profile） */
+	profileKey?: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface IdentityCandidate {
+	personId: string;
+	name: string;
+	basis: 'confirmed_alias' | 'name' | 'clues';
+	reasons: string[];
+	conflict: boolean;
+	conflictReasons: string[];
+	matchedClues?: string[];
+}
+
+export interface PendingIdentityCase {
+	id: string;
+	entryPath: string;
+	entryHash: string;
+	date: string;
+	surface: string;
+	kind: IdentityMentionKind;
+	isPronoun: boolean;
+	evidence: string;
+	interaction: string;
+	clues: IdentityClues;
+	references: ExtractedReference[];
+	resolution: IdentityResolution;
+	reasons: string[];
+	candidates: IdentityCandidate[];
+	status: IdentityCaseStatus;
+	decidedBy?: 'auto' | 'user';
+	decidedAt?: string;
+	chosenPersonId?: string;
+	chosenPersonName?: string;
+}
+
+export interface IdentityState {
+	version: number;
+	people: Record<string, LocalPerson>;
+	entries: Record<string, EntryPersonExtraction>;
+	cases: PendingIdentityCase[];
+	lastUpdated: string;
+}
+
+export type IdentityDecision =
+	| { caseId: string; action: 'confirm'; personId?: string }
+	| { caseId: string; action: 'other'; personId: string }
+	| { caseId: string; action: 'new' }
+	| { caseId: string; action: 'uncertain' };
+
 // ---- 存储结构 ----
 
 export interface PluginData {
-	diaryFolderPath: string;
 	entries: DiaryEntry[];
 	relationshipMap: RelationshipMap;
 	emotionalTimeline: EmotionalTimeline;
@@ -185,25 +329,13 @@ export interface PluginData {
 	turningPoints: TurningPoint[];
 	snapshots: PortraitSnapshot[];
 	lastAnalyzedPath: string;
+	/** 分析口径版本号。字段结构变化时递增，触发一次全量重算 */
+	analysisVersion?: number;
+	/** 本地人物身份档案；旧缓存没有此字段时会在加载时就地迁移 */
+	identity?: IdentityState;
 }
 
-// ---- 配色常量 ----
-
-export const COLORS = {
-	bgPrimary: '#0f0f12',
-	bgCard: '#1a1a22',
-	bgTertiary: '#22222c',
-	border: '#2a2a35',
-	textPrimary: '#e8e8f0',
-	textSecondary: '#9a9ab0',
-	textMuted: '#6a6a80',
-	warmOrange: '#f5a623',
-	roseRed: '#e85d75',
-	skyBlue: '#5ac8fa',
-	mintGreen: '#34c759',
-	amber: '#ff9500',
-	purple: '#af52de',
-} as const;
+// ---- 情绪 / 规训文案 ----
 
 export const EMOTION_LABELS: Record<EmotionCategory, string> = {
 	joy: '喜悦',
@@ -217,26 +349,8 @@ export const EMOTION_LABELS: Record<EmotionCategory, string> = {
 	hope: '期待',
 	disappointment: '失望',
 	complex: '复杂',
-};
-
-export const EMOTION_COLORS: Record<EmotionCategory, string> = {
-	joy: COLORS.mintGreen,
-	sadness: COLORS.skyBlue,
-	anger: COLORS.roseRed,
-	fear: COLORS.amber,
-	surprise: COLORS.purple,
-	disgust: COLORS.amber,
-	calm: COLORS.skyBlue,
-	anxiety: COLORS.amber,
-	hope: COLORS.mintGreen,
-	disappointment: COLORS.roseRed,
-	complex: COLORS.roseRed,
-};
-
-export const DISCIPLINE_COLORS: Record<DisciplineStatus, string> = {
-	persisting: COLORS.mintGreen,
-	repeated_unexecuted: COLORS.amber,
-	internalized: COLORS.skyBlue,
+	exhaustion: '疲惫',
+	neutral: '未识别',
 };
 
 export const DISCIPLINE_LABELS: Record<DisciplineStatus, string> = {

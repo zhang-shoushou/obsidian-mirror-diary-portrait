@@ -4,7 +4,9 @@ import { ItemView, WorkspaceLeaf, requestUrl } from 'obsidian';
 import type MirrorPlugin from '../main';
 import type { PluginData, InsightQuestion } from '../types';
 import { EMOTION_LABELS } from '../types';
-import { getTheme } from '../theme';
+import { getTheme, type ThemeColors } from '../theme';
+import { ViewRenderGate } from '../visibility';
+import { getDisplayablePeople, isLikelyPersonName } from '../people';
 
 export const CHAT_VIEW_TYPE = 'mirror-insight-chat';
 
@@ -20,6 +22,7 @@ export class InsightChatView extends ItemView {
 	private plugin: MirrorPlugin;
 	private messages: ChatMessage[] = [];
 	private initialQuestion: InsightQuestion | null = null;
+	private gate = new ViewRenderGate(() => this.containerEl, () => this.render());
 
 	constructor(leaf: WorkspaceLeaf, plugin: MirrorPlugin, data: PluginData) {
 		super(leaf);
@@ -33,6 +36,9 @@ export class InsightChatView extends ItemView {
 
 	updateData(data: PluginData): void { this.data = data; }
 
+	/** 主题切换时按新变量重绘，不打断已输入内容（仅可见时） */
+	refreshTheme(): void { this.gate.requestRender(); }
+
 	setInitialQuestion(q: InsightQuestion): void {
 		this.initialQuestion = q;
 		this.messages = [];
@@ -45,13 +51,16 @@ export class InsightChatView extends ItemView {
 		this.render();
 	}
 
-	async onOpen(): Promise<void> { this.render(); }
+	async onOpen(): Promise<void> { this.gate.requestRender(); }
+
+	async onClose(): Promise<void> { this.gate.destroy(); }
 
 	private render(): void {
 		const container = this.containerEl.children[1] as HTMLElement;
 		if (!container) return;
-		const t = getTheme();
 		container.empty();
+		container.addClass('mirror-scope');
+		const t = getTheme();
 		container.style.cssText = `display:flex;flex-direction:column;height:100%;background:${t.bgPrimary};`;
 
 		const messagesEl = container.createDiv({ cls: 'mirror-chat-messages' });
@@ -62,24 +71,28 @@ export class InsightChatView extends ItemView {
 		if (this.messages.length === 0) {
 			const welcome = messagesEl.createDiv();
 			welcome.style.cssText = `text-align:center;padding:40px 0;`;
-			const apiOk = this.plugin.settings.deepseekApiKey.length > 0;
-			welcome.createDiv({ text: apiOk ? '问画像任何关于你自己日记的问题...' : '请在插件设置中填入 DeepSeek API Key' })
+			const apiOk = this.plugin.settings.deepseekApiKey.trim().length > 0;
+			welcome.createDiv({ text: apiOk ? '问画像任何关于你自己日记的问题...' : '请在插件设置中填入 DeepSeek API Key（填入 Key 不会发送内容，只有点击“发送”才会请求 DeepSeek）' })
 				.style.cssText = `color:${t.textSecondary};font-size:14px;margin-bottom:16px;`;
 			if (!apiOk) {
 				const configBtn = welcome.createEl('button', { text: '去设置' });
-				configBtn.style.cssText = `background:${t.warmOrange};color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:13px;`;
+				configBtn.style.cssText = `background:${t.pine};color:${t.onAccent};border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:13px;`;
 			}
 		}
 
 		const inputArea = container.createDiv({ cls: 'mirror-chat-input' });
 		inputArea.style.cssText = `padding:16px 20px;border-top:1px solid ${t.border};background:${t.bgCard};`;
 
+		const disclosure = inputArea.createDiv({ cls: 'mirror-chat-disclosure' });
+		disclosure.style.cssText = `font-size:10px;line-height:1.55;color:${t.textMuted};margin-bottom:10px;`;
+		disclosure.textContent = '点击“发送”、回车或快捷问题才会请求 DeepSeek（https://api.deepseek.com，模型 deepseek-chat，每次最多生成 2000 token），本页不会自动发送。发送内容：日记总数与最近 5 篇摘要（每篇最多 80 字）、前 5 位人物摘要、自我规训指令与模式标题、未答洞察、最近 5 条纠正（各前 50 字）、最近 10 条对话与本次问题。关闭方式：清空设置中的 DeepSeek API Key 即可停用；关闭“AI 增强分析”不影响本对话。';
+
 		const hints = inputArea.createDiv();
 		hints.style.cssText = `display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;`;
 		for (const hint of ['我最近是不是对谁特别冷淡？','我是从什么时候开始不失眠的？','帮我回顾一下这一个月的成长']) {
 			const hintBtn = hints.createEl('button', { text: hint });
 			hintBtn.style.cssText = `font-size:11px;padding:4px 10px;border-radius:12px;border:1px solid ${t.border};background:transparent;color:${t.textSecondary};cursor:pointer;`;
-			hintBtn.onclick = () => this.askQuestion(hint);
+			hintBtn.onclick = () => { void this.askQuestion(hint); };
 		}
 
 		const inputRow = inputArea.createDiv();
@@ -87,13 +100,15 @@ export class InsightChatView extends ItemView {
 		const input = inputRow.createEl('input', { attr: { placeholder: '问我关于你自己的任何事...' } });
 		input.style.cssText = `flex:1;padding:8px 14px;border-radius:8px;border:1px solid ${t.border};background:${t.bgTertiary};color:${t.textPrimary};font-size:13px;outline:none;`;
 		const sendBtn = inputRow.createEl('button', { text: '发送' });
-		sendBtn.style.cssText = `padding:8px 16px;border-radius:8px;border:none;background:${t.warmOrange};color:#fff;font-size:13px;font-weight:600;cursor:pointer;`;
-		sendBtn.onclick = () => { const q = input.value.trim(); if (q) { this.askQuestion(q); input.value = ''; } };
-		input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && input.value.trim()) { this.askQuestion(input.value.trim()); input.value = ''; } });
+		sendBtn.style.cssText = `padding:8px 16px;border-radius:8px;border:none;background:${t.pine};color:${t.onAccent};font-size:13px;font-weight:600;cursor:pointer;`;
+		sendBtn.onclick = () => { const q = input.value.trim(); if (q) { void this.askQuestion(q); input.value = ''; } };
+		input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && input.value.trim()) { void this.askQuestion(input.value.trim()); input.value = ''; } });
 	}
 
-	private askQuestion(question: string): void {
-		const apiKey = this.plugin.settings.deepseekApiKey;
+	private async askQuestion(question: string): Promise<void> {
+		// 等首次加载完成再读取 Key 与画像，避免加载未完成时误判为未配置
+		await this.plugin.waitUntilReady();
+		const apiKey = this.plugin.settings.deepseekApiKey.trim();
 		if (!apiKey) {
 			this.messages.push({ role: 'system', content: '请先在插件设置中填入 DeepSeek API Key。', timestamp: new Date().toISOString() });
 			this.render(); return;
@@ -116,7 +131,8 @@ export class InsightChatView extends ItemView {
 
 	private buildSystemPrompt(): string {
 		const entries = this.data.emotionalTimeline.entries;
-		const people = Object.values(this.data.relationshipMap.people);
+		const people = getDisplayablePeople(this.data)
+			.filter((p) => p && typeof p.name === 'string' && isLikelyPersonName(p.name));
 		const disciplines = this.data.selfDisciplineItems;
 		const patterns = this.data.patterns;
 		const questions = this.data.insightQuestions.filter(q => !q.acknowledged);
@@ -162,19 +178,21 @@ ${recentDiaries}`;
 
 	private scrollToBottom():void{setTimeout(()=>{const msgs=this.containerEl.querySelector('.mirror-chat-messages');if(msgs)msgs.scrollTop=msgs.scrollHeight;},100);}
 
-	private renderMessage(parent:HTMLElement,msg:ChatMessage,t:ReturnType<typeof getTheme>):void{
+	private renderMessage(parent:HTMLElement,msg:ChatMessage,t:ThemeColors):void{
 		const row=parent.createDiv();
 		const isUser=msg.role==='user';
 		row.style.cssText=`display:flex;flex-direction:${isUser?'row-reverse':'row'};align-items:flex-start;gap:10px;`;
-		const avatarBg=isUser?t.warmOrange:msg.role==='insight'?t.purple:t.bgTertiary;
+		const avatarBg=isUser?t.pine:msg.role==='insight'?t.apricot:t.bgTertiary;
+		const avatarFg=(isUser||msg.role==='insight')?t.onAccent:t.textPrimary;
 		const avatar=row.createDiv();
-		avatar.style.cssText=`width:32px;height:32px;border-radius:50%;background:${avatarBg};color:${isUser?'#fff':t.textPrimary};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;`;
+		avatar.style.cssText=`width:32px;height:32px;border-radius:50%;background:${avatarBg};color:${avatarFg};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;`;
 		avatar.textContent=isUser?'我':'◈';
-		const bubbleBg=isUser?t.warmOrange:msg.role==='insight'?t.bgTertiary:t.bgCard;
+		const bubbleBg=isUser?t.pine:msg.role==='insight'?t.bgTertiary:t.bgCard;
+		const bubbleFg=isUser?t.onAccent:t.textPrimary;
 		const bubble=row.createDiv();
-		bubble.style.cssText=`max-width:70%;padding:12px 16px;border-radius:12px;background:${bubbleBg};color:${isUser?'#fff':t.textPrimary};font-size:13px;line-height:1.6;white-space:pre-wrap;`;
-		if(msg.role==='insight'){const tag=bubble.createDiv({text:'主动提问'});tag.style.cssText=`font-size:10px;color:${t.purple};margin-bottom:4px;`;}
-		else if(msg.role==='assistant'&&msg.content==='思考中...'){bubble.createDiv({text:'◈ 思考中...'}).style.cssText=`color:${t.warmOrange};animation:mirror-pulse 1.5s infinite;`;return;}
+		bubble.style.cssText=`max-width:70%;padding:12px 16px;border-radius:12px;background:${bubbleBg};color:${bubbleFg};font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;`;
+		if(msg.role==='insight'){const tag=bubble.createDiv({text:'主动提问'});tag.style.cssText=`font-size:10px;color:${t.apricot};margin-bottom:4px;`;}
+		else if(msg.role==='assistant'&&msg.content==='思考中...'){bubble.createDiv({text:'◈ 思考中...'}).style.cssText=`color:${t.pine};animation:mirror-pulse 1.5s infinite;`;return;}
 		bubble.createDiv({text:msg.content});
 		if(msg.hasCorrectBtn){
 			const actions=bubble.createDiv();
