@@ -9,6 +9,7 @@ import {
 	Modal,
 	App,
 	WorkspaceLeaf,
+	normalizePath,
 	type EventRef,
 } from 'obsidian';
 import {
@@ -35,10 +36,10 @@ import { EmotionalTimelineView, TIMELINE_VIEW_TYPE } from './views/emotional-tim
 import { InsightChatView, CHAT_VIEW_TYPE } from './views/insight-chat';
 import { DisciplineBoardView, DISCIPLINE_VIEW_TYPE } from './views/discipline-board';
 import { CorrectionLogView, CORRECTION_VIEW_TYPE } from './views/correction-log';
-import { getTheme } from './theme';
+import { getTheme, destroyThemeProbe } from './theme';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyEventCallback = (...args: any[]) => void;
+/** 动态 workspace 自定义事件回调：参数由各事件自行声明，返回值由调用方忽略 */
+type AnyEventCallback = (...args: never[]) => unknown;
 
 /** 合并 iCloud / 外部同步触发的连续 modify/create 事件，避免逐文件重复解析与保存 */
 const FILE_CHANGE_DEBOUNCE_MS = 500;
@@ -65,6 +66,19 @@ function isDiaryFile(file: TFile): boolean {
 	return /^\d{4}-\d{2}-\d{2}/.test(file.basename);
 }
 
+/** 规范化用户填写的日记目录；空串代表整个 vault */
+function normalizeDiaryFolder(raw: string): string {
+	const trimmed = raw.trim();
+	if (!trimmed) return '';
+	const normalized = normalizePath(trimmed).replace(/^\/+|\/+$/g, '');
+	return normalized === '.' ? '' : normalized;
+}
+
+/** 目录边界匹配：避免 "日记" 误匹配同前缀的 "日记本" */
+function isInDiaryFolder(filePath: string, folderPath: string): boolean {
+	return filePath === folderPath || filePath.startsWith(`${folderPath}/`);
+}
+
 export default class MirrorPlugin extends Plugin {
 	settings!: MirrorPluginSettings;
 	data!: PluginData;
@@ -81,7 +95,7 @@ export default class MirrorPlugin extends Plugin {
 	private _analysisQueue: Promise<void> = Promise.resolve();
 	/** 待处理的日记文件变更（按路径去重） */
 	private _pendingFileChanges = new Map<string, TFile>();
-	private _fileChangeTimer: ReturnType<typeof setTimeout> | null = null;
+	private _fileChangeTimer: number | null = null;
 	/** 等待合并执行的扫描请求（同一时刻只排一次扫描） */
 	private _pendingScan: {
 		force: boolean;
@@ -118,41 +132,40 @@ export default class MirrorPlugin extends Plugin {
 			onLayoutReady: (callback: () => void) => void;
 		};
 
-		this.registerEvent(ws.on('mirror:open-relation-detail', (async (personName: string) => {
+		this.registerEvent(ws.on('mirror:open-relation-detail', async (personName: string) => {
 			const leaf = await this.activateView(RELATION_VIEW_TYPE);
 			if (!leaf) return;
-			setTimeout(() => {
+			window.setTimeout(() => {
 				if (leaf.view instanceof RelationshipGraphView) {
 					leaf.view.updateData(this.data);
 					leaf.view.selectPerson(personName);
 				}
 			}, 400);
-		}) as AnyEventCallback));
+		}));
 
-		this.registerEvent(ws.on('mirror:open-chat', ((q: InsightQuestion) => {
-				this.activateView(CHAT_VIEW_TYPE).then((leaf) => {
-					if (leaf?.view instanceof InsightChatView) leaf.view.setInitialQuestion(q);
-				});
-			}) as AnyEventCallback),
-		);
+		this.registerEvent(ws.on('mirror:open-chat', (q: InsightQuestion) => {
+			void this.activateView(CHAT_VIEW_TYPE).then((leaf) => {
+				if (leaf?.view instanceof InsightChatView) leaf.view.setInitialQuestion(q);
+			});
+		}));
 
-		this.registerEvent(ws.on('mirror:open-correction', ((payload: { original: string; dimension: string }) => {
+		this.registerEvent(ws.on('mirror:open-correction', (payload: { original: string; dimension: string }) => {
 			new CorrectionModal(this.app, (correction: string) => {
 				this.data = addCorrection(this.data, payload.original, correction, payload.dimension);
 				void this.savePluginData();
 				new Notice('感谢你的纠正——画像会更准确地理解你。');
 			}).open();
-		}) as AnyEventCallback));
+		}));
 
-		this.registerEvent(ws.on('mirror:open-view', (async (viewType: string) => {
+		this.registerEvent(ws.on('mirror:open-view', async (viewType: string) => {
 			if (typeof viewType === 'string' && viewType.length > 0) {
 				await this.activateView(viewType);
 			}
-		}) as AnyEventCallback));
+		}));
 
-		this.registerEvent(ws.on('mirror:open-settings', (() => {
+		this.registerEvent(ws.on('mirror:open-settings', () => {
 			void this.openPluginSettings();
-		}) as AnyEventCallback));
+		}));
 
 		// 主题 / 片段 CSS 变化：让所有已打开视图按新的日/夜变量重绘（隐藏视图仍由 gate 拦截）
 		this.registerEvent(this.app.workspace.on('css-change', () => {
@@ -161,12 +174,12 @@ export default class MirrorPlugin extends Plugin {
 
 		// ---- 左侧栏按钮 ----
 		this.addRibbonIcon('scan-eye', '打开画像总览', () => {
-			this.activateView(DASHBOARD_VIEW_TYPE);
+			void this.activateView(DASHBOARD_VIEW_TYPE);
 		});
 		// ---- 状态栏 ----
 		const statusBar = this.addStatusBarItem();
 		statusBar.setText('镜像 · 画像');
-		statusBar.onclick = () => this.activateView(DASHBOARD_VIEW_TYPE);
+		statusBar.onclick = () => { void this.activateView(DASHBOARD_VIEW_TYPE); };
 
 		// ---- 命令 ----
 		this.addCommand({
@@ -248,61 +261,62 @@ export default class MirrorPlugin extends Plugin {
 		// 监听手动刷新事件（dashboard 刷新按钮触发）
 		// 刷新走增量：只处理有变化的日记，没变化就什么都不做。
 		// 这样反复点刷新不会得到一套全新的结果，历史洞察也不会被冲掉。
-		this.registerEvent(ws.on('mirror:refresh-analysis', (async () => {
+		this.registerEvent(ws.on('mirror:refresh-analysis', async () => {
 			await this.performManualAnalysis(false, false);
-		}) as AnyEventCallback));
+		}));
 
 		// 视图里直接改动数据后（如标记洞察已读）需要落盘。
 		// 之前面板触发这个事件但没人监听，导致"承认过"的状态其实没存下来。
-		this.registerEvent(ws.on('mirror:save-data', (async () => {
+		this.registerEvent(ws.on('mirror:save-data', async () => {
 			await this.savePluginData();
-		}) as AnyEventCallback));
+		}));
 
 		// 关系图「人物待确认」里的确认候选 / 选择其他人物 / 暂不确定：本地落盘，人工优先
-		this.registerEvent(ws.on('mirror:identity-decide', (async (decision: IdentityDecision) => {
+		this.registerEvent(ws.on('mirror:identity-decide', async (decision: IdentityDecision) => {
 			if (!applyIdentityDecision(this.data, decision)) return;
 			await this.savePluginData();
-		}) as AnyEventCallback));
+		}));
 
 		// 面板上点"最近变化"或某个柱子跳到时间线看完整原因
 		// 带 date 时滚到那一天并高亮，不带就是普通打开
-		this.registerEvent(ws.on('mirror:open-timeline', (async (payload?: { date?: string }) => {
+		this.registerEvent(ws.on('mirror:open-timeline', async (payload?: { date?: string }) => {
 			const leaf = await this.activateView(TIMELINE_VIEW_TYPE);
 			if (payload?.date && leaf) {
 				const day = payload.date;
 				// 视图刚打开时还没渲染完，等一拍再定位
-				setTimeout(() => {
+				window.setTimeout(() => {
 					if (leaf.view instanceof EmotionalTimelineView) leaf.view.setFocusDay(day);
 				}, 400);
 			}
-		}) as AnyEventCallback));
+		}));
 
 		// 每夜 00:00 自动更新画像
 		this.scheduleMidnightAnalysis();
 	}
 
-	async onunload() {
-		if (this._midnightTimer) {
-			clearTimeout(this._midnightTimer);
-			clearInterval(this._midnightTimer);
+	onunload(): void {
+		if (this._midnightTimer !== null) {
+			window.clearTimeout(this._midnightTimer);
+			window.clearInterval(this._midnightTimer);
 			this._midnightTimer = null;
 		}
 		if (this._fileChangeTimer !== null) {
-			clearTimeout(this._fileChangeTimer);
+			window.clearTimeout(this._fileChangeTimer);
 			this._fileChangeTimer = null;
 		}
 		this._pendingFileChanges.clear();
+		destroyThemeProbe();
 	}
 
 	/** 只读一次 data.json：同时恢复设置与画像，避免启动时重复读取和解析大文件。 */
 	private async loadAllDataAsync(): Promise<void> {
 		this._loadFailed = false;
-		let timeoutId: ReturnType<typeof setTimeout> | null = null;
+		let timeoutId: number | null = null;
 		try {
 			const timeout = new Promise<null>((_, reject) => {
-				timeoutId = setTimeout(() => reject(new Error('TIMEOUT')), DATA_LOAD_TIMEOUT_MS);
+				timeoutId = window.setTimeout(() => reject(new Error('TIMEOUT')), DATA_LOAD_TIMEOUT_MS);
 			});
-			const raw = await Promise.race([this.loadData(), timeout]);
+			const raw = await Promise.race([this.loadData() as Promise<unknown>, timeout]);
 			const parsed = parseStoredState(raw);
 			// 配置与业务数据只从各自字段解析；历史缓存里的清理在内存完成，
 			// 不修改原 data.json、不触发联网重算，下次正常保存才落盘。
@@ -317,7 +331,7 @@ export default class MirrorPlugin extends Plugin {
 			this.settings = empty.settings;
 			this.data = empty.data;
 		} finally {
-			if (timeoutId !== null) clearTimeout(timeoutId);
+			if (timeoutId !== null) window.clearTimeout(timeoutId);
 		}
 		this._loadFinished = true;
 		this.refreshAllViews();
@@ -341,7 +355,7 @@ export default class MirrorPlugin extends Plugin {
 
 	private async retryLoad(): Promise<boolean> {
 		try {
-			const fresh = await this.loadData();
+			const fresh: unknown = await this.loadData();
 			if (fresh && typeof fresh === 'object' && !Array.isArray(fresh)
 				&& Array.isArray((fresh as Record<string, unknown>).entries)) {
 				// 首次加载超时恢复后，设置与画像必须从同一份 data.json 一起恢复，
@@ -415,8 +429,8 @@ export default class MirrorPlugin extends Plugin {
 		// 加载完成后关闭自动分析就不入队；加载期间的变更先入队，等就绪后再判断
 		if (this._loadFinished && !this.settings.autoAnalyze) return;
 		this._pendingFileChanges.set(file.path, file);
-		if (this._fileChangeTimer !== null) clearTimeout(this._fileChangeTimer);
-		this._fileChangeTimer = setTimeout(() => {
+		if (this._fileChangeTimer !== null) window.clearTimeout(this._fileChangeTimer);
+		this._fileChangeTimer = window.setTimeout(() => {
 			this._fileChangeTimer = null;
 			if (this._loadFinished && !this.settings.autoAnalyze) {
 				this._pendingFileChanges.clear();
@@ -451,13 +465,13 @@ export default class MirrorPlugin extends Plugin {
 			return;
 		}
 
-		const folderPath = this.settings.diaryFolderPath;
+		const folderPath = normalizeDiaryFolder(this.settings.diaryFolderPath);
 		const prevEntries = this.data.entries;
 		const nextEntries = prevEntries.slice();
 		const changedEntries: DiaryEntry[] = [];
 		for (const file of files) {
 			if (!isDiaryFile(file)) continue;
-			if (folderPath && !file.path.startsWith(folderPath)) continue;
+			if (folderPath && !isInDiaryFolder(file.path, folderPath)) continue;
 
 			let content: string;
 			try {
@@ -499,21 +513,26 @@ export default class MirrorPlugin extends Plugin {
 			// 此时设置/确认/纠错保存的是旧条目，不会把“新内容 + 旧 analyzedAt”落盘；
 			// 成功后才整体替换，失败/取消直接丢弃。
 			const workingData: PluginData = { ...this.data, entries: nextEntries };
+			const succeededDates = new Set<string>();
 			try {
 				this.data = await runAIAnalysis(
 					this.settings.deepseekApiKey,
 					workingData,
 					changedEntries,
 					(dates) => {
-						const ok = new Set(dates);
 						const stamp = new Date().toISOString();
+						for (const d of dates) succeededDates.add(d);
 						for (const entry of changedEntries) {
-							if (ok.has(entry.date)) entry.analyzedAt = stamp;
+							if (succeededDates.has(entry.date)) entry.analyzedAt = stamp;
 						}
 					},
 					undefined,
 					{ shouldSend: () => canSendAnalysis(this.settings, 'auto') },
 				);
+				// 未成功的条目清掉指纹，下一次扫描/文件变更会继续重试，而不是被当成“已是最新”
+				for (const entry of changedEntries) {
+					if (!succeededDates.has(entry.date)) entry.contentHash = undefined;
+				}
 			} catch (err) {
 				if (err instanceof AIAnalysisCancelledError) {
 					new Notice('镜像：已停止向 DeepSeek 发送分析请求（设置已关闭或授权已撤销）', 5000);
@@ -636,25 +655,20 @@ export default class MirrorPlugin extends Plugin {
 				return false;
 			}
 		}
-		const folderPath = this.settings.diaryFolderPath;
+		const folderPath = normalizeDiaryFolder(this.settings.diaryFolderPath);
 		let files: TFile[];
 
 		if (folderPath) {
 			const folder = this.app.vault.getAbstractFileByPath(folderPath);
 			if (!folder) return false;
-			files = this.app.vault.getMarkdownFiles().filter(f => f.path.startsWith(folderPath));
+			files = this.app.vault.getMarkdownFiles().filter(f => isInDiaryFolder(f.path, folderPath));
 		} else {
 			files = this.app.vault.getMarkdownFiles();
 		}
 
 		// 只保留真正的日记文件（排除 Templates 模板、非日期命名的笔记），
 		// 否则模板里的 {{date:YYYY-MM-DD}} 会被当成一篇日记塞进画像
-		const allFiles = files;
-		files = allFiles.filter(isDiaryFile);
-		const skipped = allFiles.length - files.length;
-		if (skipped > 0) {
-			console.log(`[镜像] 跳过 ${skipped} 个非日记文件`);
-		}
+		files = files.filter(isDiaryFile);
 
 		// ---- 增量第一步：按内容指纹找出「新增 / 修改过」的日记 ----
 		// 先在副本上构建，等确定要分析且允许发送后再替换 this.data.entries，
@@ -696,9 +710,6 @@ export default class MirrorPlugin extends Plugin {
 		// 分析口径升级（比如新增了"原因"字段）时，旧数据缺字段，需要整体重算一次
 		const staleSchema = (this.data.analysisVersion ?? 0) < ANALYSIS_VERSION;
 		const needInitialBuild = (neverAnalyzed || staleSchema) && retainedEntries.length > 0;
-		if (staleSchema && retainedEntries.length > 0) {
-			console.log(`[镜像] 分析口径从 v${this.data.analysisVersion ?? 0} 升级到 v${ANALYSIS_VERSION}，本次全量重算`);
-		}
 
 		// 没有变化、也不需要首次构建 → 什么都不做，避免无谓的 AI 调用与结果漂移
 		if (changedEntries.length === 0 && removed === 0 && !needInitialBuild && !force) {
@@ -764,8 +775,14 @@ export default class MirrorPlugin extends Plugin {
 			}
 			const stamp = new Date().toISOString();
 			const okSet = new Set(okDates);
+			const targetPaths = new Set(targets.map(t => t.path));
 			for (const e of this.data.entries) {
-				if (okSet.has(e.date)) e.analyzedAt = stamp;
+				if (okSet.has(e.date)) {
+					e.analyzedAt = stamp;
+				} else if (targetPaths.has(e.path)) {
+					// 未成功的条目保留旧 analyzedAt，并清掉指纹，使下一次增量扫描会重试它
+					e.contentHash = undefined;
+				}
 			}
 		} else {
 			this.data.entries = retainedEntries;
@@ -782,7 +799,7 @@ export default class MirrorPlugin extends Plugin {
 		return this.savePluginData();
 	}
 
-	private _midnightTimer: ReturnType<typeof setTimeout> | null = null;
+	private _midnightTimer: number | null = null;
 
 	/** 本次启动是否读取数据失败（超时等），失败时禁止写入覆盖历史 */
 	private _loadFailed = false;
@@ -814,10 +831,10 @@ export default class MirrorPlugin extends Plugin {
 			})().catch(() => {});
 		};
 
-		this._midnightTimer = setTimeout(() => {
+		this._midnightTimer = window.setTimeout(() => {
 			runMidnight();
 			// 之后每24小时执行一次
-			this._midnightTimer = setInterval(runMidnight, 24 * 60 * 60 * 1000);
+			this._midnightTimer = window.setInterval(runMidnight, 24 * 60 * 60 * 1000);
 		}, msUntilMidnight);
 	}
 

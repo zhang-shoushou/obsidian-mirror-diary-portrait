@@ -95,9 +95,8 @@ export class EmotionalTimelineView extends ItemView {
 		}
 
 		// ---- 顶部：标题 + 只看变化 ----
-		const head = container.createDiv();
-		head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;';
-		head.createDiv({ text: '情绪时间线' }).style.cssText = 'font-size:16px;font-weight:700;';
+		const head = container.createDiv({ cls: 'mirror-timeline-head' });
+		head.createDiv({ cls: 'mirror-timeline-title', text: '情绪时间线' });
 
 		const btn = head.createEl('button', { text: this.onlyChanges ? '只看变化 ●' : '只看变化 ○' });
 		btn.style.cssText = `background:${this.onlyChanges ? t.pine : 'transparent'};color:${this.onlyChanges ? t.onAccent : t.textSecondary};border:1px solid ${this.onlyChanges ? t.pine : t.border};padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;flex-shrink:0;`;
@@ -139,10 +138,7 @@ export class EmotionalTimelineView extends ItemView {
 			const day = this.focusDay;
 			const hits = Array.from(timelineEl.querySelectorAll('[data-date]'))
 				.filter(el => el.getAttribute('data-date') === day) as HTMLElement[];
-			hits.forEach(el => {
-				el.style.outline = `1px solid ${t.pine}`;
-				el.style.outlineOffset = '2px';
-			});
+			hits.forEach(el => { el.classList.add('mirror-timeline-focus'); });
 			hits[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		}
 	}
@@ -163,12 +159,10 @@ export class EmotionalTimelineView extends ItemView {
 		row.createSpan().style.cssText = `position:absolute;left:-6px;top:16px;width:10px;height:10px;border-radius:50%;background:${emphasized ? t.pine : t.textMuted};`;
 
 		// 日期 + 状态变化
-		const head = row.createDiv();
-		head.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;';
+		const head = row.createDiv({ cls: 'mirror-timeline-entry-head' });
 		head.createSpan({ text: entry.date.slice(0, 10) }).style.cssText = `font-size:11px;color:${t.textMuted};`;
 		if (changed && prevEmotion) {
-			const shift = head.createSpan();
-			shift.style.cssText = 'font-size:11px;display:inline-flex;align-items:center;gap:4px;';
+			const shift = head.createSpan({ cls: 'mirror-emotion-shift' });
 			shift.createSpan({ text: EMOTION_LABELS[prevEmotion] }).style.cssText = `color:${t.textMuted};`;
 			shift.createSpan({ text: '→' }).style.cssText = `color:${emphasized ? t.pine : t.textMuted};`;
 			shift.createSpan({ text: EMOTION_LABELS[entry.dominantEmotion] }).style.cssText = `color:${emphasized ? t.pine : t.textSecondary};font-weight:${emphasized ? 600 : 400};`;
@@ -191,16 +185,14 @@ export class EmotionalTimelineView extends ItemView {
 
 		// 感受解读放次一级
 		if (entry.systemNote) {
-			const noteRow = row.createDiv();
-			noteRow.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-bottom:4px;';
+			const noteRow = row.createDiv({ cls: 'mirror-note-row' });
 			noteRow.createSpan({ text: '感受' }).style.cssText = `font-size:11px;color:${t.mist};flex-shrink:0;padding-top:2px;`;
 			noteRow.createDiv({ text: entry.systemNote }).style.cssText = `font-size:12px;line-height:1.55;color:${t.textSecondary};`;
 		}
 
 		// 触发事件做成小标签，便于扫读
 		if (entry.triggerEvents.length > 0) {
-			const tags = row.createDiv();
-			tags.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;';
+			const tags = row.createDiv({ cls: 'mirror-tag-row' });
 			for (const ev of entry.triggerEvents) {
 				const tag = tags.createSpan({ text: ev });
 				tag.style.cssText = `font-size:10px;color:${t.textSecondary};background:${t.bgTertiary};border-radius:10px;padding:2px 8px;`;
@@ -225,19 +217,16 @@ export class EmotionalTimelineView extends ItemView {
 		row.createDiv({text:tp.date}).style.cssText = `font-size:11px;color:${t.textMuted};margin-bottom:4px;`;
 
 		// 从 A 到 B：把两段分别标色，一眼看出往哪个方向变了
-		const shift = row.createDiv();
-		shift.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-bottom:4px;';
+		const shift = row.createDiv({ cls: 'mirror-turn-shift' });
 		shift.createSpan({ text: '状态' }).style.cssText = `font-size:11px;color:${t.textMuted};flex-shrink:0;padding-top:2px;`;
-		const shiftBody = shift.createDiv();
-		shiftBody.style.cssText = 'font-size:12px;line-height:1.55;';
+		const shiftBody = shift.createDiv({ cls: 'mirror-turn-shift-body' });
 		shiftBody.createSpan({ text: tp.before }).style.cssText = `color:${t.textMuted};`;
 		shiftBody.createSpan({ text: ' → ' }).style.cssText = `color:${t.berry};`;
 		shiftBody.createSpan({ text: tp.after }).style.cssText = `color:${t.textPrimary};`;
 
 		// 原因：这是转折点最有价值的部分，之前一直没显示
 		if (tp.evidence) {
-			const reason = row.createDiv();
-			reason.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-top:2px;';
+			const reason = row.createDiv({ cls: 'mirror-reason-row is-top' });
 			reason.createSpan({ text: '原因' }).style.cssText = `font-size:11px;color:${t.berry};flex-shrink:0;padding-top:2px;`;
 			reason.createDiv({ text: tp.evidence }).style.cssText = `font-size:12px;line-height:1.55;color:${t.textSecondary};`;
 		}

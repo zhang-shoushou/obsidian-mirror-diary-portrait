@@ -112,17 +112,21 @@ export function serializeStoredState(data: PluginData, settings: MirrorPluginSet
 	return payload;
 }
 
+function cloneSnapshotValue<T>(value: T): T {
+	return JSON.parse(JSON.stringify(value)) as T;
+}
+
 export function recordPortraitSnapshot(data: PluginData): void {
 	// 创建快照（每5次分析保存一次，取模比对）
 	const snapshotCount = data.snapshots.length;
 	if (snapshotCount === 0 || data.entries.length % 5 === 0) {
 		const snapshot: PortraitSnapshot = {
 			timestamp: new Date().toISOString(),
-			relationshipMap: JSON.parse(JSON.stringify(data.relationshipMap)),
-			emotionalTimeline: JSON.parse(JSON.stringify(data.emotionalTimeline)),
-			patterns: JSON.parse(JSON.stringify(data.patterns)),
-			selfDisciplineItems: JSON.parse(JSON.stringify(data.selfDisciplineItems)),
-			insightQuestions: JSON.parse(JSON.stringify(data.insightQuestions)),
+			relationshipMap: cloneSnapshotValue(data.relationshipMap),
+			emotionalTimeline: cloneSnapshotValue(data.emotionalTimeline),
+			patterns: cloneSnapshotValue(data.patterns),
+			selfDisciplineItems: cloneSnapshotValue(data.selfDisciplineItems),
+			insightQuestions: cloneSnapshotValue(data.insightQuestions),
 		};
 		data.snapshots.push(snapshot);
 

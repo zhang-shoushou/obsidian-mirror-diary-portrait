@@ -77,6 +77,7 @@ export class InsightChatView extends ItemView {
 			if (!apiOk) {
 				const configBtn = welcome.createEl('button', { text: '去设置' });
 				configBtn.style.cssText = `background:${t.pine};color:${t.onAccent};border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:13px;`;
+				configBtn.onclick = () => { void this.plugin.openPluginSettings(); };
 			}
 		}
 
@@ -113,18 +114,21 @@ export class InsightChatView extends ItemView {
 			this.messages.push({ role: 'system', content: '请先在插件设置中填入 DeepSeek API Key。', timestamp: new Date().toISOString() });
 			this.render(); return;
 		}
+		// 先取历史再追加当前问题与占位消息，避免把「思考中...」和本次问题重复发给模型
+		const history = this.buildChatHistory();
 		this.messages.push({ role: 'user', content: question, timestamp: new Date().toISOString() });
 		const idx = this.messages.length;
 		this.messages.push({ role: 'assistant', content: '思考中...', timestamp: new Date().toISOString() });
 		this.render(); this.scrollToBottom();
 
-		this.callDeepSeek(apiKey, this.buildSystemPrompt(), this.buildChatHistory(), question)
+		this.callDeepSeek(apiKey, this.buildSystemPrompt(), history, question)
 			.then(answer => {
 				this.messages[idx] = { role: 'assistant', content: answer, timestamp: new Date().toISOString(), hasCorrectBtn: true };
 				this.render(); this.scrollToBottom();
 			})
-			.catch(err => {
-				this.messages[idx] = { role: 'system', content: `调用失败：${err.message || '网络错误'}`, timestamp: new Date().toISOString() };
+			.catch((err: unknown) => {
+				const message = err instanceof Error ? err.message : String(err);
+				this.messages[idx] = { role: 'system', content: `调用失败：${message || '网络错误'}`, timestamp: new Date().toISOString() };
 				this.render();
 			});
 	}
@@ -164,19 +168,25 @@ ${recentDiaries}`;
 	}
 
 	private buildChatHistory(): Array<{ role: string; content: string }> {
-		return this.messages.filter(m=>m.role==='user'||m.role==='assistant'||m.role==='insight')
-			.slice(-10).map(m=>({role:m.role==='insight'?'assistant':m.role,content:m.content}));
+		return this.messages
+			.filter(m => (m.role === 'user' || m.role === 'assistant' || m.role === 'insight') && m.content !== '思考中...')
+			.slice(-10)
+			.map(m => ({ role: m.role === 'insight' ? 'assistant' : m.role, content: m.content }));
 	}
 
 	private async callDeepSeek(apiKey:string,systemPrompt:string,history:Array<{role:string;content:string}>,userQuestion:string):Promise<string>{
 		const messages=[{role:'system',content:systemPrompt},...history,{role:'user',content:userQuestion}];
 		const response=await requestUrl({url:'https://api.deepseek.com/v1/chat/completions',method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${apiKey}`},body:JSON.stringify({model:'deepseek-chat',messages,temperature:0.7,max_tokens:2000})});
-		const data=response.json as {choices:Array<{message:{content:string}}>};
+		const data=response.json as {
+			choices?: Array<{ message?: { content?: string } }>;
+			error?: { message?: string };
+		};
+		if (data.error) throw new Error(`API 报错：${data.error.message || '未知错误'}`);
 		if(!data.choices||data.choices.length===0)throw new Error('API 返回为空');
-		return data.choices[0]!.message.content;
+		return data.choices[0]?.message?.content ?? '';
 	}
 
-	private scrollToBottom():void{setTimeout(()=>{const msgs=this.containerEl.querySelector('.mirror-chat-messages');if(msgs)msgs.scrollTop=msgs.scrollHeight;},100);}
+	private scrollToBottom():void{window.setTimeout(()=>{const msgs=this.containerEl.querySelector('.mirror-chat-messages');if(msgs)msgs.scrollTop=msgs.scrollHeight;},100);}
 
 	private renderMessage(parent:HTMLElement,msg:ChatMessage,t:ThemeColors):void{
 		const row=parent.createDiv();

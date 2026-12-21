@@ -87,19 +87,22 @@ export function parseDiaryEntry(file: TFile, content: string): DiaryEntry {
 	};
 }
 
-function extractFrontmatter(content: string): Record<string, unknown> {
+type Frontmatter = Record<string, string | string[]>;
+
+function extractFrontmatter(content: string): Frontmatter {
 	const match = content.match(/^---\n([\s\S]*?)\n---/);
 	if (!match) return {};
 
-	const fm: Record<string, unknown> = {};
+	const fm: Frontmatter = {};
 	const lines = match[1]!.split('\n');
 	for (const line of lines) {
 		const kv = line.match(/^(\w[\w-]*):\s*(.*)/);
 		if (kv) {
 			const key = kv[1]!;
-			let value: unknown = (kv[2] || '').trim();
-			if (value && (value as string).startsWith('[') && (value as string).endsWith(']')) {
-				value = (value as string)
+			const raw = (kv[2] || '').trim();
+			let value: string | string[] = raw;
+			if (raw.startsWith('[') && raw.endsWith(']')) {
+				value = raw
 					.slice(1, -1)
 					.split(',')
 					.map((s) => s.trim().replace(/^["']|["']$/g, ''));
@@ -114,9 +117,9 @@ export function stripFrontmatter(content: string): string {
 	return content.replace(/^---\n[\s\S]*?\n---\n?/, '');
 }
 
-function extractDate(file: TFile, fm: Record<string, unknown>): string {
-	if (fm.date) return String(fm.date);
-	if (fm.created) return String(fm.created);
+function extractDate(file: TFile, fm: Frontmatter): string {
+	if (typeof fm.date === 'string' && fm.date) return fm.date;
+	if (typeof fm.created === 'string' && fm.created) return fm.created;
 
 	const nameMatch = file.basename.match(/(\d{4}-\d{2}-\d{2})/);
 	if (nameMatch) return nameMatch[1]!;
@@ -128,15 +131,14 @@ function extractDate(file: TFile, fm: Record<string, unknown>): string {
 	return `${mtime.getFullYear()}-${String(mtime.getMonth() + 1).padStart(2, '0')}-${String(mtime.getDate()).padStart(2, '0')}`;
 }
 
-function extractTags(fm: Record<string, unknown>, body: string): string[] {
+function extractTags(fm: Frontmatter, body: string): string[] {
 	const tags = new Set<string>();
 
-	if (fm.tags) {
-		if (Array.isArray(fm.tags)) {
-			for (const t of fm.tags) tags.add(String(t));
-		} else {
-			String(fm.tags).split(/[,\s]+/).forEach((t: string) => { if (t) tags.add(t); });
-		}
+	const frontmatterTags = fm.tags;
+	if (Array.isArray(frontmatterTags)) {
+		for (const t of frontmatterTags) tags.add(t);
+	} else if (frontmatterTags) {
+		frontmatterTags.split(/[,\s]+/).forEach((t: string) => { if (t) tags.add(t); });
 	}
 
 	const inlineMatches = body.match(/#([\w\u4e00-\u9fff-]+)/g);

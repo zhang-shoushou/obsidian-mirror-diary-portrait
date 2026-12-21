@@ -164,9 +164,35 @@
 
 /* ---- 关系图节点 ---- */
 .mirror-graph-node {
+	position: absolute;
+	left: var(--mirror-node-x, 50%);
+	top: var(--mirror-node-y, 50%);
+	width: var(--mirror-node-size, 48px);
+	height: var(--mirror-node-size, 48px);
+	border-radius: 50%;
+	background: var(--mirror-node-color, var(--mirror-pine));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--mirror-on-accent);
+	font-size: var(--mirror-node-font-size, 12px);
+	font-weight: 600;
+	cursor: pointer;
+	transform: translate(-50%, -50%);
+	box-shadow: 0 2px 12px var(--mirror-node-shadow, var(--mirror-shadow));
+	z-index: var(--mirror-node-z, 2);
+	transition: transform 0.2s;
 	user-select: none;
-	z-index: 2;
 	touch-action: manipulation;
+}
+.mirror-graph-node.is-compact {
+	line-height: 1.08;
+	letter-spacing: -0.01em;
+	text-align: center;
+	word-break: break-all;
+}
+.mirror-graph-node:hover {
+	transform: translate(-50%, -50%) scale(1.15);
 }
 /* 手机端可见圆圈缩小后，仍保留至少 44px 的透明触摸命中区域 */
 .mirror-graph-node::before {
@@ -484,4 +510,228 @@
 		flex: 1 1 auto;
 		min-height: 36px;
 	}
+}
+
+/* ============================================================
+   视图静态样式（从 TS 内联样式迁出，动态色值走 CSS 变量）
+   ============================================================ */
+
+.mirror-theme-probe {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+/* 画像总览 */
+.mirror-dashboard-title {
+	font-size: 18px;
+	font-weight: 700;
+}
+.mirror-more {
+	display: none;
+	margin-top: 18px;
+	flex-direction: column;
+	gap: 16px;
+}
+.mirror-more.is-open {
+	display: flex;
+}
+.mirror-empty-compact {
+	padding: 8px 0;
+}
+.mirror-hero-actions.is-centered {
+	justify-content: center;
+}
+.mirror-hero-actions.is-flush {
+	margin-top: 0;
+}
+.mirror-entry-meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-bottom: 10px;
+}
+.mirror-reason-row {
+	display: flex;
+	gap: 6px;
+	align-items: flex-start;
+}
+.mirror-reason-row.is-spaced {
+	margin-bottom: 4px;
+}
+.mirror-reason-row.is-top {
+	margin-top: 2px;
+}
+.mirror-note-row {
+	display: flex;
+	gap: 6px;
+	align-items: flex-start;
+	margin-bottom: 4px;
+}
+.mirror-insight-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+	flex-wrap: wrap;
+}
+.mirror-archived-list {
+	display: none;
+	margin-top: 8px;
+	flex-direction: column;
+	gap: 8px;
+}
+.mirror-archived-list.is-open {
+	display: flex;
+}
+.mirror-card-wide {
+	grid-column: 1 / -1;
+}
+.mirror-emotion-axis {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 6px;
+	font-size: 10px;
+}
+.mirror-emotion-detail {
+	display: none;
+}
+.mirror-emotion-detail.is-open {
+	display: block;
+	margin-top: 10px;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--mirror-surface-muted);
+	border-left: 2px solid var(--mirror-detail-accent, var(--mirror-pine));
+}
+.mirror-detail-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	margin-bottom: 6px;
+}
+.mirror-tag-row {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+	margin-top: 4px;
+}
+.mirror-detail-actions {
+	display: flex;
+	gap: 6px;
+	margin-top: 9px;
+	flex-wrap: wrap;
+}
+.mirror-last-change {
+	cursor: help;
+}
+.mirror-last-change-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+	margin-bottom: 3px;
+	flex-wrap: wrap;
+}
+.mirror-emotion-tags {
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	overflow-y: auto;
+	min-height: 0;
+}
+.mirror-emotion-tag-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.mirror-pulse-dot {
+	animation: mirror-pulse 2s infinite;
+}
+
+/* 关系网络 */
+.mirror-graph-canvas {
+	flex: 1;
+	overflow: hidden;
+	position: relative;
+	cursor: grab;
+}
+.mirror-graph-canvas.is-panning {
+	cursor: grabbing;
+}
+.mirror-graph-canvas.is-panel-open {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.mirror-graph-panel {
+	width: 0;
+	overflow: hidden;
+	background: var(--mirror-paper);
+	border-left: 1px solid var(--mirror-divider);
+	transition: width 0.25s ease;
+}
+.mirror-graph-panel.is-open {
+	flex: 0 0 320px;
+	box-sizing: border-box;
+	width: 320px;
+	padding: 20px;
+	overflow-y: auto;
+}
+.mirror-person-detail-day-reason {
+	display: flex;
+	gap: 6px;
+	align-items: flex-start;
+	margin-top: 4px;
+}
+
+/* 情绪时间线 */
+.mirror-timeline-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14px;
+	gap: 12px;
+}
+.mirror-timeline-title {
+	font-size: 16px;
+	font-weight: 700;
+}
+.mirror-timeline-focus {
+	outline: 1px solid var(--mirror-pine);
+	outline-offset: 2px;
+}
+.mirror-timeline-entry-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 5px;
+	flex-wrap: wrap;
+}
+.mirror-emotion-shift {
+	font-size: 11px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.mirror-turn-shift {
+	display: flex;
+	gap: 6px;
+	align-items: flex-start;
+	margin-bottom: 4px;
+}
+.mirror-turn-shift-body {
+	font-size: 12px;
+	line-height: 1.55;
+}
+
+/* 自我规训看板 */
+.mirror-pulse-card {
+	animation: mirror-pulse-card 3s infinite;
 }

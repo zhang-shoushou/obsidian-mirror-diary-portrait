@@ -1,7 +1,7 @@
 // 镜像 · 日记画像系统 — 自我规训看板
 
 import { ItemView, WorkspaceLeaf } from 'obsidian';
-import type { PluginData, SelfDisciplineItem, DisciplineStatus } from '../types';
+import type { PluginData, DisciplineStatus } from '../types';
 import { DISCIPLINE_LABELS } from '../types';
 import { getTheme, disciplineColor } from '../theme';
 import { ViewRenderGate } from '../visibility';
@@ -61,7 +61,7 @@ export class DisciplineBoardView extends ItemView {
 			for (const item of items) {
 				const card = col.createDiv();
 				card.style.cssText = `background:${t.bgCard};border:1px solid ${t.border};border-radius:10px;padding:16px;margin-bottom:12px;`;
-				if (status === 'repeated_unexecuted') card.style.animation = 'mirror-pulse-card 3s infinite';
+				if (status === 'repeated_unexecuted') card.addClass('mirror-pulse-card');
 
 				card.createDiv({ text: item.instruction }).style.cssText = `font-size:14px;font-weight:600;margin-bottom:10px;`;
 

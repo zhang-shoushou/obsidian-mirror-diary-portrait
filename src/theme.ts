@@ -41,15 +41,23 @@ const CSS_VARS: Record<keyof ThemeColors, string> = {
 
 let probeEl: HTMLElement | null = null;
 
+/** 插件卸载时移除隐藏的主题探针，避免在 document.body 留下常驻节点 */
+export function destroyThemeProbe(): void {
+	if (probeEl) {
+		probeEl.remove();
+		probeEl = null;
+	}
+}
+
 function resolveScopeElement(): HTMLElement | null {
 	if (typeof activeDocument === 'undefined' || !activeDocument?.body) return null;
-	const existing = activeDocument.querySelector('.mirror-scope') as HTMLElement | null;
+	const existing = activeDocument.querySelector<HTMLElement>('.mirror-scope');
 	if (existing && existing.style) return existing;
 	if (!probeEl || !probeEl.isConnected) {
-		probeEl = activeDocument.createElement('div');
-		probeEl.className = 'mirror-scope';
-		probeEl.setAttribute('aria-hidden', 'true');
-		probeEl.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;';
+		probeEl = activeDocument.createDiv({
+			cls: 'mirror-scope mirror-theme-probe',
+			attr: { 'aria-hidden': 'true' },
+		});
 		activeDocument.body.appendChild(probeEl);
 	}
 	return probeEl;

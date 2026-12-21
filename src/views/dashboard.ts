@@ -57,22 +57,21 @@ export class DashboardView extends ItemView {
 
 		// 头部：只有一个主入口，其余都收在「更多」
 		const header = container.createDiv({ cls: 'mirror-dashboard-header' });
-		header.createDiv({ text: '回顾' }).style.cssText = 'font-size:18px;font-weight:700;';
+		header.createDiv({ cls: 'mirror-dashboard-title', text: '回顾' });
 
 		const moreBtn = header.createEl('button', { text: '更多 ▾' });
 		moreBtn.setAttribute('aria-expanded', 'false');
 		moreBtn.style.cssText = `background:transparent;border:1px solid ${t.border};color:${t.textSecondary};padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;`;
 
 		const more = container.createDiv({ cls: 'mirror-more' });
-		more.style.cssText = 'display:none;margin-top:18px;flex-direction:column;gap:16px;';
 		let moreRendered = false;
 		moreBtn.onclick = () => {
-			const open = more.style.display === 'none';
+			const open = !more.classList.contains('is-open');
 			if (open && !moreRendered) {
 				moreRendered = true;
 				this.renderMore(more, t, focusInsightId);
 			}
-			more.style.display = open ? 'flex' : 'none';
+			more.classList.toggle('is-open', open);
 			moreBtn.textContent = open ? '收起 ▴' : '更多 ▾';
 			moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
 		};
@@ -101,8 +100,7 @@ export class DashboardView extends ItemView {
 		if (!focus) {
 			const card = container.createDiv({ cls: 'mirror-hero' });
 			card.style.cssText = `background:${t.bgCard};border:1px solid ${t.border};border-left:3px solid ${t.pine};border-radius:12px;padding:20px;`;
-			const empty = card.createDiv({ cls: 'mirror-empty' });
-			empty.style.cssText = 'padding:8px 0;';
+			const empty = card.createDiv({ cls: 'mirror-empty mirror-empty-compact' });
 			const hasEntries = this.data.entries.length > 0 || this.data.emotionalTimeline.entries.length > 0;
 			empty.createDiv({ text: hasEntries ? '还没有形成有依据的回顾' : '还没有可回顾的日记' })
 				.style.cssText = `font-size:15px;font-weight:600;color:${t.textPrimary};`;
@@ -112,8 +110,7 @@ export class DashboardView extends ItemView {
 					: '写下一篇日记后，镜像会从原文里整理出一条有依据的回顾；也可以先分析现有日记。',
 			}).style.cssText = `font-size:13px;color:${t.textSecondary};line-height:1.6;margin-top:6px;`;
 
-			const actions = empty.createDiv({ cls: 'mirror-hero-actions' });
-			actions.style.cssText = 'justify-content:center;';
+			const actions = empty.createDiv({ cls: 'mirror-hero-actions is-centered' });
 			this.createRefreshButton(actions, t);
 			this.createEventButton(actions, t, '打开设置', 'mirror:open-settings');
 			if (hasEntries) this.createEventButton(actions, t, '打开时间线', 'mirror:open-view', TIMELINE_VIEW_TYPE);
@@ -131,8 +128,7 @@ export class DashboardView extends ItemView {
 		const card = container.createDiv({ cls: 'mirror-hero' });
 		card.style.cssText = `background:${t.bgCard};border:1px solid ${t.border};border-left:3px solid ${t.pine};border-radius:12px;padding:20px;`;
 
-		const meta = card.createDiv();
-		meta.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;';
+		const meta = card.createDiv({ cls: 'mirror-entry-meta' });
 		meta.createSpan({ text: day }).style.cssText = `font-size:12px;color:${t.textSecondary};`;
 		const dot = meta.createSpan();
 		dot.style.cssText = `width:8px;height:8px;border-radius:50%;background:${ec};flex-shrink:0;`;
@@ -147,8 +143,7 @@ export class DashboardView extends ItemView {
 		}
 
 		if (entry.reason?.trim()) {
-			const reasonRow = card.createDiv();
-			reasonRow.style.cssText = 'display:flex;gap:6px;align-items:flex-start;';
+			const reasonRow = card.createDiv({ cls: 'mirror-reason-row' });
 			reasonRow.createSpan({ text: '因为' }).style.cssText = `font-size:12px;color:${t.pine};flex-shrink:0;padding-top:3px;`;
 			reasonRow.createDiv({ text: entry.reason.trim() })
 				.style.cssText = `font-size:15px;font-weight:600;line-height:1.65;color:${t.textPrimary};word-break:break-word;`;
@@ -191,8 +186,7 @@ export class DashboardView extends ItemView {
 			? `background:${t.bgCard};border:1px solid ${t.border};border-left:3px solid ${t.apricot};border-radius:12px;padding:20px;`
 			: `background:linear-gradient(135deg,${t.apricot}14,${t.apricot}04);border:1px solid ${t.border};border-left:3px solid ${t.apricot};border-radius:12px;padding:16px;`;
 
-		const hr = card.createDiv();
-		hr.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;';
+		const hr = card.createDiv({ cls: 'mirror-insight-head' });
 		hr.createSpan({ text: '◈' }).style.cssText = `color:${t.apricot};font-size:16px;`;
 		hr.createSpan({ text: '待核对' })
 			.style.cssText = `font-size:11px;color:${t.apricot};background:${t.apricot}22;padding:2px 8px;border-radius:10px;`;
@@ -201,8 +195,7 @@ export class DashboardView extends ItemView {
 		card.createDiv({ text: q.question })
 			.style.cssText = `font-size:15px;font-weight:600;line-height:1.6;color:${t.textPrimary};margin-bottom:12px;`;
 
-		const actions = card.createDiv({ cls: hero ? 'mirror-hero-actions' : 'mirror-link-row' });
-		if (hero) actions.style.cssText = 'margin-top:0;';
+		const actions = card.createDiv({ cls: hero ? 'mirror-hero-actions is-flush' : 'mirror-link-row' });
 
 		const correctBtn = actions.createEl('button', { text: '不对，不是这样' });
 		correctBtn.style.cssText = this.secondaryButtonStyle(t);
@@ -263,8 +256,7 @@ export class DashboardView extends ItemView {
 	private renderArchivedInsights(parent: HTMLElement, t: ThemeColors, archived: InsightQuestion[]): void {
 		const btn = parent.createEl('button', { text: `历史洞察 ${archived.length} 条（已归档，未删除）▾` });
 		btn.style.cssText = `align-self:flex-start;background:transparent;border:none;padding:4px 0;color:${t.textSecondary};font-size:11px;cursor:pointer;margin-top:6px;`;
-		const list = parent.createDiv();
-		list.style.cssText = 'display:none;margin-top:8px;flex-direction:column;gap:8px;';
+		const list = parent.createDiv({ cls: 'mirror-archived-list' });
 		for (const item of archived) {
 			const row = list.createDiv();
 			row.style.cssText = `border-left:2px solid ${t.border};padding-left:8px;`;
@@ -281,7 +273,7 @@ export class DashboardView extends ItemView {
 		let open = false;
 		btn.onclick = () => {
 			open = !open;
-			list.style.display = open ? 'flex' : 'none';
+			list.classList.toggle('is-open', open);
 			btn.textContent = `历史洞察 ${archived.length} 条（已归档，未删除）${open ? '▴' : '▾'}`;
 		};
 	}
@@ -326,7 +318,7 @@ export class DashboardView extends ItemView {
 	private renderEmotionCard(grid: HTMLElement, t: ThemeColors): void {
 		const card = this.createCard(grid, '情绪趋势', t);
 		// 横跨整行：柱状图是时间序列，越宽越能看出起伏
-		card.style.gridColumn = '1 / -1';
+		card.addClass('mirror-card-wide');
 		const entries = this.data.emotionalTimeline.entries;
 		if (entries.length === 0) {
 			card.createDiv({ text: '还没有足够的日记数据' }).style.cssText = `color:${t.textMuted};font-size:13px;padding:20px;text-align:center;`;
@@ -389,16 +381,14 @@ export class DashboardView extends ItemView {
 			bars.push(bar);
 		}
 
-		setTimeout(() => { wrap.scrollLeft = wrap.scrollWidth; }, 50);
+		window.setTimeout(() => { wrap.scrollLeft = wrap.scrollWidth; }, 50);
 
-		const axis = card.createDiv();
-		axis.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:10px;';
+		const axis = card.createDiv({ cls: 'mirror-emotion-axis' });
 		axis.createSpan({ text: dayOf(sorted[0]?.date) }).style.cssText = `color:${t.textMuted};`;
 		axis.createSpan({ text: '每柱一天，越高越偏正向 · 点柱子看当天详情' }).style.cssText = `color:${t.textMuted};`;
 		axis.createSpan({ text: dayOf(sorted[sorted.length - 1]?.date) }).style.cssText = `color:${t.textMuted};`;
 
-		const detail = card.createDiv();
-		detail.style.cssText = 'display:none;';
+		const detail = card.createDiv({ cls: 'mirror-emotion-detail' });
 		let selectedDay: string | null = null;
 
 		const paint = (day: string | null): void => {
@@ -414,7 +404,7 @@ export class DashboardView extends ItemView {
 		const collapse = (): void => {
 			selectedDay = null;
 			detail.empty();
-			detail.style.display = 'none';
+			detail.classList.remove('is-open');
 			paint(null);
 		};
 
@@ -437,14 +427,14 @@ export class DashboardView extends ItemView {
 
 			const ec = emotionColor(entry.dominantEmotion, t);
 			detail.empty();
-			detail.style.cssText = `display:block;margin-top:10px;padding:10px 12px;border-radius:8px;background:${t.bgTertiary};border-left:2px solid ${ec};`;
+			detail.addClass('is-open');
+			detail.setCssProps({ '--mirror-detail-accent': ec });
 
 			const i = indexOfDay.get(day) ?? 0;
 			const prev = i > 0 ? sorted[i - 1] : undefined;
 			const changed = !!prev && prev.dominantEmotion !== entry.dominantEmotion;
 
-			const head = detail.createDiv();
-			head.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;';
+			const head = detail.createDiv({ cls: 'mirror-detail-head' });
 			head.createSpan().style.cssText = `width:8px;height:8px;border-radius:50%;background:${ec};flex-shrink:0;`;
 			head.createSpan({ text: day }).style.cssText = `font-size:11px;color:${t.textMuted};`;
 
@@ -474,22 +464,19 @@ export class DashboardView extends ItemView {
 			}
 
 			if (entry.reason) {
-				const reasonRow = detail.createDiv();
-				reasonRow.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-bottom:4px;';
+				const reasonRow = detail.createDiv({ cls: 'mirror-reason-row is-spaced' });
 				reasonRow.createSpan({ text: '因为' }).style.cssText = `font-size:11px;color:${t.pine};flex-shrink:0;padding-top:2px;`;
 				reasonRow.createDiv({ text: entry.reason }).style.cssText = `font-size:13px;line-height:1.6;color:${t.textPrimary};`;
 			}
 
 			if (entry.systemNote) {
-				const noteRow = detail.createDiv();
-				noteRow.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-bottom:4px;';
+				const noteRow = detail.createDiv({ cls: 'mirror-note-row' });
 				noteRow.createSpan({ text: '感受' }).style.cssText = `font-size:11px;color:${t.mist};flex-shrink:0;padding-top:2px;`;
 				noteRow.createDiv({ text: entry.systemNote }).style.cssText = `font-size:12px;line-height:1.55;color:${t.textSecondary};`;
 			}
 
 			if (entry.triggerEvents.length > 0) {
-				const tags = detail.createDiv();
-				tags.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;';
+				const tags = detail.createDiv({ cls: 'mirror-tag-row' });
 				for (const ev of entry.triggerEvents) {
 					tags.createSpan({ text: ev })
 						.style.cssText = `font-size:10px;color:${t.textSecondary};background:${t.bgPrimary};border-radius:10px;padding:2px 8px;`;
@@ -507,8 +494,7 @@ export class DashboardView extends ItemView {
 				}
 			}
 
-			const acts = detail.createDiv();
-			acts.style.cssText = 'display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;';
+			const acts = detail.createDiv({ cls: 'mirror-detail-actions' });
 			const openBtn = acts.createEl('button', { text: '打开这天日记' });
 			openBtn.style.cssText = `background:${t.pine};color:${t.onAccent};border:none;padding:4px 10px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;`;
 			openBtn.onclick = () => { void this.openDiaryOf(day); };
@@ -530,7 +516,7 @@ export class DashboardView extends ItemView {
 				if (selectedDay !== dayOf(entry.date)) col.style.background = `${t.pine}14`;
 			});
 			col.addEventListener('mouseleave', () => {
-				if (selectedDay !== dayOf(entry.date)) col.style.background = 'transparent';
+				if (selectedDay !== dayOf(entry.date)) col.style.removeProperty('background');
 			});
 			col.addEventListener('click', () => showDetail(entry));
 		});
@@ -539,10 +525,9 @@ export class DashboardView extends ItemView {
 		const lastChange = this.findLastChange(entries);
 		if (lastChange) {
 			const { prev, cur } = lastChange;
-			const line = card.createDiv();
+			const line = card.createDiv({ cls: 'mirror-last-change' });
 			line.style.cssText = `margin-top:10px;padding:8px 10px;background:${t.bgTertiary};border-left:2px solid ${t.pine};border-radius:0 6px 6px 0;`;
-			const head = line.createDiv();
-			head.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:3px;flex-wrap:wrap;';
+			const head = line.createDiv({ cls: 'mirror-last-change-head' });
 			head.createSpan({ text: '最近变化' }).style.cssText = `color:${t.textMuted};`;
 			head.createSpan({ text: cur.date.slice(0, 10) }).style.cssText = `color:${t.textMuted};`;
 			head.createSpan({ text: `${EMOTION_LABELS[prev.dominantEmotion]} → ${EMOTION_LABELS[cur.dominantEmotion]}` })
@@ -550,7 +535,6 @@ export class DashboardView extends ItemView {
 			if (cur.reason) {
 				line.createDiv({ text: cur.reason }).style.cssText = `font-size:12px;line-height:1.55;color:${t.textPrimary};`;
 			}
-			line.style.cursor = 'help';
 			line.setAttribute('title', cur.reason ? `原因：${cur.reason}` : '点开情绪时间线可以看到完整原因');
 			line.onclick = () => { this.triggerEvent('mirror:open-timeline'); };
 		}
@@ -570,12 +554,10 @@ export class DashboardView extends ItemView {
 		const total = entries.length;
 		const list = [...counts.entries()].sort((a, b) => b[1] - a[1]);
 
-		const body = card.createDiv();
-		body.style.cssText = 'display:flex;flex-direction:column;gap:9px;overflow-y:auto;min-height:0;';
+		const body = card.createDiv({ cls: 'mirror-emotion-tags' });
 		for (const [emo, n] of list) {
 			const pct = Math.round((n / total) * 100);
-			const row = body.createDiv();
-			row.style.cssText = 'display:flex;align-items:center;gap:8px;';
+			const row = body.createDiv({ cls: 'mirror-emotion-tag-row' });
 
 			row.createSpan().style.cssText = `width:7px;height:7px;border-radius:50%;background:${emotionColor(emo, t)};flex-shrink:0;`;
 			row.createSpan({ text: EMOTION_LABELS[emo] || emo }).style.cssText = `font-size:12px;color:${t.textSecondary};width:44px;flex-shrink:0;`;
@@ -620,7 +602,7 @@ export class DashboardView extends ItemView {
 			row.style.cssText = `display:flex;align-items:center;gap:10px;`;
 			const dot = row.createSpan();
 			dot.style.cssText = `width:8px;height:8px;border-radius:50%;background:${disciplineColor(item.status, t)};flex-shrink:0;`;
-			if (item.status === 'repeated_unexecuted') dot.style.animation = 'mirror-pulse 2s infinite';
+			if (item.status === 'repeated_unexecuted') dot.addClass('mirror-pulse-dot');
 			row.createSpan({ text: item.instruction }).style.cssText = `font-size:13px;flex:1;`;
 			row.createSpan({ text: DISCIPLINE_LABELS[item.status] }).style.cssText = `font-size:11px;color:${t.textMuted};`;
 		}

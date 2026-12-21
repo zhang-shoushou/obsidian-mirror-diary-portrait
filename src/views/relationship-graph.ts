@@ -109,14 +109,12 @@ export class RelationshipGraphView extends ItemView {
 		let dragging = false;
 		let sx = 0, sy = 0;
 
-		this.canvasEl.style.cursor = 'grab';
-
 		this.canvasEl.addEventListener('mousedown', (e: MouseEvent) => {
 			if (e.button !== 0 || this.isUiEvent(e.target)) return;
 			dragging = true;
 			sx = e.clientX - this.panX;
 			sy = e.clientY - this.panY;
-			this.canvasEl!.style.cursor = 'grabbing';
+			this.canvasEl?.classList.add('is-panning');
 			e.preventDefault();
 		});
 
@@ -130,7 +128,7 @@ export class RelationshipGraphView extends ItemView {
 
 		const stop = () => {
 			dragging = false;
-			if (this.canvasEl) this.canvasEl.style.cursor = 'grab';
+			this.canvasEl?.classList.remove('is-panning');
 		};
 		this.canvasEl.addEventListener('mouseup', stop);
 		this.canvasEl.addEventListener('mouseleave', stop);
@@ -148,7 +146,6 @@ export class RelationshipGraphView extends ItemView {
 		container.style.cssText = `display:flex;height:100%;background:${t.bgPrimary};position:relative;`;
 
 		this.canvasEl = container.createDiv({ cls: 'mirror-graph-canvas' });
-		this.canvasEl.style.cssText = `flex:1;overflow:hidden;position:relative;`;
 
 		// 缩放工具栏
 		const toolbar = this.canvasEl.createDiv({ cls: 'mirror-graph-toolbar' });
@@ -192,7 +189,6 @@ export class RelationshipGraphView extends ItemView {
 			this.setupMobileZoom();
 		} else {
 			this.panelEl = container.createDiv({ cls: 'mirror-graph-panel' });
-			this.panelEl.style.cssText = `width:0;overflow:hidden;background:${t.bgCard};border-left:1px solid ${t.border};transition:width 0.25s ease;`;
 		}
 
 		this.renderNodes(t);
@@ -469,7 +465,10 @@ export class RelationshipGraphView extends ItemView {
 			const graphNode = pos.node;
 			const color = relationColor(graphNode.emotionalTone, t);
 
-			const nodeEl = this.nodesContainer.createDiv({ cls: 'mirror-graph-node' });
+			// 手机端小圆里多行排版更紧凑，3 字名/同名序号换行后仍完整可读
+			const nodeEl = this.nodesContainer.createDiv({
+				cls: mobile ? 'mirror-graph-node is-compact' : 'mirror-graph-node',
+			});
 			// 越亲近层级越高，避免内圈被外圈盖住；上限 300 低于中心节点
 			const z = Math.max(10, 300 - k);
 			nodeEl.setAttribute('data-person-id', graphNode.personId);
@@ -478,9 +477,16 @@ export class RelationshipGraphView extends ItemView {
 			const fontSize = mobile
 				? Math.max(11, Math.min(13, pos.size / 3.2))
 				: Math.max(11, pos.size / 4);
-			// 手机端小圆里多行排版更紧凑，3 字名/同名序号换行后仍完整可读
-			const compactText = mobile ? 'line-height:1.08;letter-spacing:-0.01em;text-align:center;word-break:break-all;' : '';
-			nodeEl.style.cssText = `position:absolute;left:${pos.x}px;top:${pos.y}px;width:${pos.size}px;height:${pos.size}px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;color:${t.onAccent};font-size:${fontSize}px;font-weight:600;cursor:pointer;transform:translate(-50%,-50%);box-shadow:0 2px 12px ${color}44;z-index:${z};${compactText}`;
+			// 视觉样式全部放在 styles.css 的 .mirror-graph-node 中，这里只传随节点变化的 CSS 变量
+			nodeEl.setCssProps({
+				'--mirror-node-x': `${pos.x}px`,
+				'--mirror-node-y': `${pos.y}px`,
+				'--mirror-node-size': `${pos.size}px`,
+				'--mirror-node-color': color,
+				'--mirror-node-font-size': `${fontSize}px`,
+				'--mirror-node-shadow': `${color}44`,
+				'--mirror-node-z': `${z}`,
+			});
 			nodeEl.textContent = graphNode.nodeText;
 			const aliasLine = graphNode.aliases.length > 0 ? `\n确认别名：${graphNode.aliases.join('、')}` : '';
 			nodeEl.setAttribute(
@@ -488,8 +494,6 @@ export class RelationshipGraphView extends ItemView {
 				`${graphNode.label}${graphNode.sameNameDuplicate ? `（同名第 ${graphNode.duplicateIndex}/${graphNode.duplicateCount} 位，档案 ${graphNode.personId}）` : ''}${aliasLine}\n提及 ${graphNode.totalMentions} 次 · ${EMOTION_LABELS[graphNode.emotionalTone]}\n第 ${pos.ring + 1} 圈（越靠内越亲近）`,
 			);
 			nodeEl.onclick = (e) => { e.stopPropagation(); this.showPersonDetail(graphNode); };
-			nodeEl.onmouseenter = () => { nodeEl.style.transition = 'transform 0.2s'; nodeEl.style.transform = 'translate(-50%,-50%) scale(1.15)'; };
-			nodeEl.onmouseleave = () => { nodeEl.style.transform = 'translate(-50%,-50%) scale(1)'; };
 		}
 
 		// 中心节点 "我"
@@ -513,13 +517,8 @@ export class RelationshipGraphView extends ItemView {
 		const t = getTheme();
 		if (!this.panelEl || !this.canvasEl) return;
 		// 侧栏固定宽度，画布继续占据剩余空间；否则画布会被压成 0 宽导致图消失、其他节点点不到
-		this.panelEl.style.flex = '0 0 320px';
-		this.panelEl.style.boxSizing = 'border-box';
-		this.panelEl.style.width = '320px';
-		this.panelEl.style.padding = '20px';
-		this.panelEl.style.overflowY = 'auto';
-		this.canvasEl.style.flex = '1 1 auto';
-		this.canvasEl.style.minWidth = '0';
+		this.panelEl.addClass('is-open');
+		this.canvasEl.addClass('is-panel-open');
 		this.panelEl.empty();
 		this.renderDetailContent(this.panelEl, node, t, () => this.hideDesktopPanel());
 	}
@@ -528,13 +527,9 @@ export class RelationshipGraphView extends ItemView {
 		if (!this.panelEl || !this.canvasEl) return;
 		this.selectedPersonId = null;
 		this.panelEl.removeAttribute('data-detail-person-id');
-		this.panelEl.style.flex = '0 1 auto';
-		this.panelEl.style.width = '0';
-		this.panelEl.style.padding = '0';
-		this.panelEl.style.overflow = 'hidden';
+		this.panelEl.removeClass('is-open');
+		this.canvasEl.removeClass('is-panel-open');
 		this.panelEl.empty();
-		this.canvasEl.style.flex = '1';
-		this.canvasEl.style.minWidth = '';
 	}
 
 	private showMobileDetail(node: PersonGraphNode): void {
@@ -612,8 +607,7 @@ export class RelationshipGraphView extends ItemView {
 			}
 			const dayReason = reasonByDay.get((m.date || '').slice(0, 10));
 			if (dayReason && dayReason !== m.context) {
-				const r = row.createDiv();
-				r.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-top:4px;';
+				const r = row.createDiv({ cls: 'mirror-person-detail-day-reason' });
 				r.createSpan({ text: '当天' }).style.cssText = `font-size:10px;color:${t.pine};flex-shrink:0;padding-top:2px;`;
 				r.createDiv({ text: dayReason }).style.cssText = `font-size:11px;color:${t.textMuted};line-height:1.5;word-break:break-word;`;
 			}

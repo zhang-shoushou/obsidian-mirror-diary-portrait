@@ -90,7 +90,7 @@ export class MirrorSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		containerEl.createEl('h2', { text: '镜像 · 日记画像系统' });
+		new Setting(containerEl).setName('镜像 · 日记画像系统').setHeading();
 
 		new Setting(containerEl)
 			.setName('日记文件夹路径')
@@ -120,7 +120,7 @@ export class MirrorSettingTab extends PluginSettingTab {
 					await this.plugin.setSettings({ notifyOnInsight: value });
 				}));
 
-		containerEl.createEl('h3', { text: 'DeepSeek AI 配置' });
+		new Setting(containerEl).setName('DeepSeek AI 配置').setHeading();
 
 		const keySetting = new Setting(containerEl)
 			.setName('DeepSeek API Key')
@@ -191,7 +191,7 @@ export class MirrorSettingTab extends PluginSettingTab {
 			warn.setText('当前状态：AI 增强分析已开启，但尚未授权云端发送——自动与手动分析都只会在本地运行，不会向 DeepSeek 发送日记。请开启上方“允许云端发送”完成授权。');
 		}
 
-		containerEl.createEl('h3', { text: '分析与面板' });
+		new Setting(containerEl).setName('分析与面板').setHeading();
 
 		new Setting(containerEl)
 			.setName('立即分析日记')

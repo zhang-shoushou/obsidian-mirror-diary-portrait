@@ -58,7 +58,7 @@ export function analyzeRelationships(entries: DiaryEntry[]): RelationshipMap {
 				};
 			}
 
-			const person = people[name]!;
+			const person = people[name];
 			person.totalMentions++;
 			person.lastMention = entry.date;
 
@@ -373,8 +373,8 @@ function determineDisciplineStatus(mentions: SelfDisciplineMention[]): Disciplin
 	const lastMention = mentions[mentions.length - 1];
 	if (!firstMention || !lastMention) return 'persisting';
 
-	const firstDate = new Date(firstMention!.date);
-	const lastDate = new Date(lastMention!.date);
+	const firstDate = new Date(firstMention.date);
+	const lastDate = new Date(lastMention.date);
 	if (isNaN(firstDate.getTime()) || isNaN(lastDate.getTime())) return 'persisting';
 
 	const daysSpan = (lastDate.getTime() - firstDate.getTime()) / 86400000;

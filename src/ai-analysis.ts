@@ -7,13 +7,10 @@ import type {
 	PluginData,
 	DiaryEntry,
 	InsightQuestion,
-	RelationshipMap,
 	PersonProfile,
-	EmotionalTimeline,
 	TimelineEntry,
 	TurningPoint,
 	BehaviorPattern,
-	SelfDisciplineItem,
 	EmotionCategory,
 	DisciplineStatus,
 	WeeklyExecution,
@@ -144,8 +141,9 @@ export async function runAIAnalysis(
 	checkCanSend();
 	if (!apiKey || data.entries.length === 0) return data;
 
-	// 增量：只分析本次变更的日记；未指定时退化为全量
-	const source = targets && targets.length > 0 ? targets : data.entries;
+	// 增量：只分析本次指定的日记；未指定（undefined）时才退化为全量。
+	// 传入空数组表示本次没有需要分析的日记（例如只删除了日记），不应误发全部内容。
+	const source = targets ?? data.entries;
 	if (source.length === 0) return data;
 
 	// 准备日记数据：单篇过长时截断，避免个别长文挤爆单批
@@ -437,20 +435,30 @@ function parseAIResult(text: string): AIMergedResult {
 		cleaned = cleaned.slice(start, end + 1);
 	}
 
+	let parsed: unknown;
 	try {
-		return JSON.parse(cleaned) as AIMergedResult;
+		parsed = JSON.parse(cleaned);
 	} catch {
-		return {
-			relationships: [],
-			emotions: [],
-			patterns: [],
-			disciplines: [],
-			questions: [],
-			milestones: [],
-			turningPoints: [],
-			personMentions: [],
-		};
+		throw new Error('AI 返回的 JSON 无法解析');
 	}
+	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+		throw new Error('AI 返回的 JSON 不是对象');
+	}
+	const candidate = parsed as Partial<AIMergedResult>;
+	const hasAnalysisArray = ([
+		'relationships',
+		'emotions',
+		'patterns',
+		'disciplines',
+		'questions',
+		'milestones',
+		'turningPoints',
+		'personMentions',
+	] as const).some((key) => Array.isArray(candidate[key]));
+	if (!hasAnalysisArray) {
+		throw new Error('AI 返回的 JSON 缺少分析字段');
+	}
+	return candidate as AIMergedResult;
 }
 
 function mergeResults(target: AIMergedResult, source: AIMergedResult): void {
