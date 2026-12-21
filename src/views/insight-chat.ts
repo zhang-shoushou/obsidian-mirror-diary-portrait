@@ -7,6 +7,7 @@ import { EMOTION_LABELS } from '../types';
 import { getTheme, type ThemeColors } from '../theme';
 import { ViewRenderGate } from '../visibility';
 import { getDisplayablePeople, isLikelyPersonName } from '../people';
+import { DEEPSEEK_MODEL } from '../ai-analysis';
 
 export const CHAT_VIEW_TYPE = 'mirror-insight-chat';
 
@@ -86,7 +87,7 @@ export class InsightChatView extends ItemView {
 
 		const disclosure = inputArea.createDiv({ cls: 'mirror-chat-disclosure' });
 		disclosure.style.cssText = `font-size:10px;line-height:1.55;color:${t.textMuted};margin-bottom:10px;`;
-		disclosure.textContent = '点击“发送”、回车或快捷问题才会请求 DeepSeek（https://api.deepseek.com，模型 deepseek-chat，每次最多生成 2000 token），本页不会自动发送。发送内容：日记总数与最近 5 篇摘要（每篇最多 80 字）、前 5 位人物摘要、自我规训指令与模式标题、未答洞察、最近 5 条纠正（各前 50 字）、最近 10 条对话与本次问题。关闭方式：清空设置中的 DeepSeek API Key 即可停用；关闭“AI 增强分析”不影响本对话。';
+		disclosure.textContent = '点击“发送”、回车或快捷问题才会请求 DeepSeek（https://api.deepseek.com，模型 deepseek-flash（非思考模式），每次最多生成 2000 token），本页不会自动发送。发送内容：日记总数与最近 5 篇摘要（每篇最多 80 字）、前 5 位人物摘要、自我规训指令与模式标题、未答洞察、最近 5 条纠正（各前 50 字）、最近 10 条对话与本次问题。关闭方式：清空设置中的 DeepSeek API Key 即可停用；关闭“AI 增强分析”不影响本对话。';
 
 		const hints = inputArea.createDiv();
 		hints.style.cssText = `display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;`;
@@ -176,7 +177,7 @@ ${recentDiaries}`;
 
 	private async callDeepSeek(apiKey:string,systemPrompt:string,history:Array<{role:string;content:string}>,userQuestion:string):Promise<string>{
 		const messages=[{role:'system',content:systemPrompt},...history,{role:'user',content:userQuestion}];
-		const response=await requestUrl({url:'https://api.deepseek.com/v1/chat/completions',method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${apiKey}`},body:JSON.stringify({model:'deepseek-chat',messages,temperature:0.7,max_tokens:2000})});
+		const response=await requestUrl({url:'https://api.deepseek.com/v1/chat/completions',method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${apiKey}`},body:JSON.stringify({model:DEEPSEEK_MODEL,messages,temperature:0.7,max_tokens:2000,thinking:{type:'disabled'}})});
 		const data=response.json as {
 			choices?: Array<{ message?: { content?: string } }>;
 			error?: { message?: string };

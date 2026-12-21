@@ -132,7 +132,7 @@ npm run build
 - **每篇发送内容**：日期（`YYYY-MM-DD`）和去除开头 frontmatter 后的正文**前 800 字**（压缩换行并去除首尾空白）。正文中的内联 `#标签` 属于正文，可能一并发送；frontmatter 块本身不发送。
 - **分批上限**：单次请求最多 **15 篇**、正文合计最多 **12,000 字**，超出会拆分为多次请求。
 - **不发送**：其他 vault 文件、插件设置、请求体中的 API Key（Key 仅在请求头）、人物档案、纠正记录、画像摘要或对话历史。每次请求会附带固定的分析系统提示词（描述返回 JSON 结构）。
-- **模型与参数**：`model: "deepseek-flash"`、`temperature: 0.7`、`max_tokens: 8000`、`thinking: { type: "disabled" }`、`response_format: { type: "json_object" }`。
+- **模型与参数**：`model: "deepseek-flash"`、`temperature: 0.7`、`max_tokens: 8000`、`thinking: { type: "disabled" }`、`response_format: { type: "json_object" }`。DeepSeek 的 `deepseek-flash` 默认开启思考模式（默认 effort 为 high），会先消耗输出预算、可能导致 JSON 无法完成；因此分析按要求显式传入官方 `thinking` 参数关闭思考，把这 8000 token 预算全部留给最终 JSON 输出。提示词中也包含“JSON”字样与结构示例，符合 DeepSeek JSON Output 的要求。
 - **失败处理**：输出被截断、为空或 JSON 非法时会拆批重试；全部批次失败时保留已有画像并显示错误提示。只有成功批次的日期会被标记为已分析，失败条目下次扫描会重试。每个批次发送前都会重新检查开关与授权。
 - **费用**：调用可能产生 DeepSeek 账户费用与额度消耗，请自行留意用量。
 
@@ -144,7 +144,7 @@ npm run build
 - **发送内容**：
   - 一段中文系统提示词，包含：日记总数；按提及次数排序的前 5 位人物（姓名、提及次数、情绪基调）；全部自我规训指令文本与状态；全部行为模式标题；未确认的洞察问题；最近 5 条纠正（推断与纠正各截取前 50 字）；最近 5 条时间线条目（日期 + 已存储的正文前 80 字摘要）。
   - 最近 10 条真实对话消息（用户/助手/洞察映射为 assistant）以及本次问题一次。“思考中...”临时占位和当前问题不会重复发送。
-- **模型与参数**：`model: "deepseek-chat"`、`temperature: 0.7`、`max_tokens: 2000`。
+- **模型与参数**：`model: "deepseek-flash"`、`temperature: 0.7`、`max_tokens: 2000`、`thinking: { type: "disabled" }`。DeepSeek 当前模型与价格页已不再列出 `deepseek-chat`，分析与对话统一使用 `deepseek-flash`；对话通过官方 `thinking` 参数显式选择非思考模式，避免思考内容占用 2000 token 的回答预算并确保返回正文。
 - **不发送**：摘要之外的完整日记正文、请求体中的 API Key（仅请求头）或本地身份档案。
 - **存储**：对话消息只保存在当前打开视图的内存中，不写入 `data.json`；关闭或重载视图后丢失。
 

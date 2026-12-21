@@ -21,6 +21,7 @@ This is the first version prepared for submission to the Obsidian Community dire
 - **Explicit cloud consent:** `autoAnalyze`, `aiEnhancedAnalysis`, and `deepseekConsent` default to off; an old key or enabled flag no longer implies consent. Automatic analysis and each AI batch re-check switches/consent/key.
 - **Midnight job** now respects `启用自动分析` and consent.
 - **Diary folder boundary:** folder paths are normalized with `normalizePath` and matched with a path boundary (`日记` no longer matches `日记本`).
+- **Chat model and non-thinking mode:** chat now uses `deepseek-flash` (DeepSeek's current pricing page no longer lists `deepseek-chat`) and both analysis and chat explicitly send `thinking: { type: "disabled" }`. `deepseek-flash` enables thinking mode by default, which would consume the output budget; analysis keeps `max_tokens: 8000` fully available for JSON (with existing truncation split/retry), and chat keeps `max_tokens: 2000` for its non-thinking answer. The chat disclosure and tests were updated accordingly.
 - **Chat request body:** the current question is appended once; the temporary “思考中...” placeholder is excluded from history; API error messages are surfaced.
 - **Invalid AI JSON:** parse failures now throw instead of silently succeeding with an empty portrait; all-failed runs keep existing data and do not mark entries analyzed.
 - **Deletion-only scans:** an empty AI target list no longer falls back to sending every diary.

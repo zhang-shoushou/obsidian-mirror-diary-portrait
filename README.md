@@ -132,7 +132,7 @@ When analysis uses AI (AI-enhanced on + key + cloud consent on):
 - **Sent per entry:** the diary date (`YYYY-MM-DD`) and the body after stripping leading frontmatter, truncated to the **first 800 characters** per entry, with newlines collapsed/trimmed. Inline `#tags` inside the body are part of the body and may be sent; the frontmatter block itself is not sent.
 - **Batching:** at most **15 entries** and **12,000 characters** of body text per request; larger sets are split into multiple requests.
 - **Not sent:** other vault files, plugin settings, API key in the request body (key is only in the header), person profiles, corrections, portrait summaries, or chat history. The fixed system prompt describing the JSON analysis schema is sent with each request.
-- **Model/parameters:** `model: "deepseek-flash"`, `temperature: 0.7`, `max_tokens: 8000`, `thinking: { type: "disabled" }`, `response_format: { type: "json_object" }`.
+- **Model/parameters:** `model: "deepseek-flash"`, `temperature: 0.7`, `max_tokens: 8000`, `thinking: { type: "disabled" }`, `response_format: { type: "json_object" }`. DeepSeek's `deepseek-flash` enables thinking mode by default (with high effort), which would consume the output budget before any JSON is produced; analysis therefore explicitly disables thinking via the official `thinking` parameter, keeping the 8,000-token output budget for the final JSON object. The prompt also contains the word “JSON” and an example schema as required by DeepSeek JSON Output.
 - **Failure behavior:** batches retry by splitting when output is truncated/empty/invalid JSON; if all batches fail, existing portrait data is kept and an error notice is shown. Only dates whose batches succeeded are marked analyzed, so failed entries are retried next time. Cloud consent and switches are re-checked before every batch.
 - **Cost:** API usage may incur charges on your DeepSeek account. Monitor your usage and quota.
 
@@ -144,7 +144,7 @@ When you send a message in **与画像对话** (requires a non-empty API key):
 - **Sent:**
   - A Chinese system prompt describing the portrait, including: total diary count; top 5 people by mention count (name, mention count, emotional tone); all self-discipline instruction texts and statuses; all behavior-pattern titles; unanswered insight questions; last 5 corrections (each inference and correction truncated to 50 characters); last 5 timeline entries (date + stored diary excerpt up to 80 characters).
   - Up to the last 10 real conversation messages (you/assistant/insight mapped to assistant) and your current question once. The temporary “思考中...” placeholder and the current question are not duplicated in the payload.
-- **Model/parameters:** `model: "deepseek-chat"`, `temperature: 0.7`, `max_tokens: 2000`.
+- **Model/parameters:** `model: "deepseek-flash"`, `temperature: 0.7`, `max_tokens: 2000`, `thinking: { type: "disabled" }`. `deepseek-chat` is no longer listed on DeepSeek's current pricing/model page; both analysis and chat use `deepseek-flash`. Chat explicitly selects non-thinking mode with the official `thinking` parameter so reasoning tokens do not consume the 2,000-token answer budget and the reply content is returned.
 - **Not sent:** full diary bodies beyond the stored excerpts, your API key in the body (only in the header), or your local identity archive.
 - **Storage:** chat messages are kept only in memory for the open view; they are not saved to `data.json`. Closing or reloading the view discards them.
 

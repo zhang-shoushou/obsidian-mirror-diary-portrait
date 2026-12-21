@@ -34,9 +34,12 @@ import {
 const API_URL = 'https://api.deepseek.com/v1/chat/completions';
 
 // ---- 模型与额度 ----
-// deepseek-chat 已被官方列入停用计划（deepseek-flash 才是当前名字）
-const MODEL = 'deepseek-flash';
-// 单次请求允许生成的最大 token（不含输入）
+// DeepSeek 官方模型与价格页当前列出 deepseek-flash（deepseek-chat 已不在当前模型列表中）；分析与对话共用
+export const DEEPSEEK_MODEL = 'deepseek-flash';
+const MODEL = DEEPSEEK_MODEL;
+// 单次请求允许生成的最大 token（不含输入）。
+// deepseek-flash 默认开启思考模式；下方显式传 thinking: { type: 'disabled' }，
+// 让这 8000 token 全部用于最终 JSON 输出；若输出仍被截断，analyzeWithSplit 会拆批重试。
 const MAX_OUTPUT_TOKENS = 8000;
 // 一次请求大致能容纳的日记正文字数（1M 上下文，这里只是为控制单次成本与延迟）
 const MAX_BATCH_CHARS = 12000;
