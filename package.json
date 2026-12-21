@@ -1,7 +1,7 @@
 {
 	"name": "mirror-diary-portrait",
-	"version": "1.0.0",
-	"description": "镜像 · 日记画像系统 - Obsidian 日记分析插件",
+	"version": "1.0.1",
+	"description": "Mirror Diary Portrait - local-first diary analysis plugin for Obsidian",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
@@ -11,7 +11,7 @@
 		"lint": "eslint ."
 	},
 	"keywords": ["obsidian", "plugin", "diary", "analysis"],
-	"license": "0-BSD",
+	"license": "0BSD",
 	"devDependencies": {
 		"@eslint/js": "^9.39.4",
 		"@types/node": "^22.15.17",
